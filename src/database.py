@@ -85,6 +85,8 @@ class FrameDB:
 
         Re-adding the same frame_id replaces the old rows (no duplicates).
         Objects table has PRIMARY KEY (frame_id, type) so INSERT OR REPLACE deduplicates.
+        Before inserting new objects, we delete existing ones for this frame_id
+        to ensure a full replacement when the same frame_id is re-added.
         """
         con = self.conn
         con.execute(
@@ -104,10 +106,13 @@ class FrameDB:
                 frame.description,
             ),
         )
+        # Delete existing objects for this frame before inserting new ones
+        # so that re-adding a frame fully replaces its object list
+        con.execute("DELETE FROM objects WHERE frame_id = ?", (frame.frame_id,))
         for obj in objects:
             con.execute(
                 """
-                INSERT OR REPLACE INTO objects
+                INSERT INTO objects
                 (frame_id, type, color, make, activity)
                 VALUES (?, ?, ?, ?, ?)
                 """,
