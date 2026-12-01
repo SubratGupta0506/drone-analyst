@@ -5,223 +5,87 @@ Uses Groq LLM for tool-calling, with keyword fallback router for offline mode.
 """
 
 import os
+import re
+from pathlib import Path
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
-from langchain_core.messages import HumanMessage, AIMessage
-from langchain.tools import tool
+from langchain_core.messages import HumanMessage
+from langchain_core.tools import tool
 
-# Load environment variables
-load_dotenv()
+# Load environment variables from project root (.env file)
+base = Path(__file__).resolve().parent.parent
+load_dotenv(str(base / ".env"))
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-GROQ_MODEL = os.getenv("GROQ_MODEL", "mixtral-8x7b-32768")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
+
+# Import ContextMemory from context module
+from context import ContextMemory
 
 
-# ---------- Context Memory ----------
+# ---------- Tool definitions ----------
 
-class ContextMemory:
-    """
-    Simple in-memory conversation context (mirrors src.context.ContextMemory
-    semantics without the DB dependency for the agent bootstrap).
-    """
-
-    def __init__(self):
-        self.turns: list[dict] = []  # [{question, answer}, ...]
-
-    def add_turn(self, question: str, answer: str) -> None:
-        self.turns.append({"question": question, "answer": answer})
-        if len(self.turns) > 6:
-            # Compress older turns (simple summary)
-            old = self.turns.pop(0)
-            times = []
-            for t in [old["question"], old["answer"]]:
-                import re
-                times.extend(re.findall(r"\b\d{2}:\d{2}\b", t))
-            summary = f"earlier Q/A with times: {', '.join(times[:3])}"
-            self.turns.append({"question": summary, "answer": ""})
-
-    def as_text(self) -> str:
-        if not self.turns:
-            return ""
-        lines = []
-        for i, t in enumerate(self.turns[-4:], 1):
-            q = t["question"][:80].replace("\n", " ").strip()
-            a = t["answer"][:80].replace("\n", " ").strip()
-            lines.append(f"Turn {i}: Q: {q} | A: {a}")
-        return "\n".join(lines)
-
-
-# ---------- Tool wrappers (plain Python, matching src.tools.py signatures) ----------
-
+@tool
 def search_by_object(obj: str) -> str:
-    """From src.tools.py: search frames by object type."""
-    from pathlib import Path
-    from database import FrameDB
-
-    obj_lower = obj.lower().strip()
-    base = Path(__file__).resolve().parent.parent
-    db_path = base / "data" / "drone.db"
-    db = FrameDB(str(db_path))
-    rows = db.by_object(obj_lower)
-    db.close()
-    if not rows:
-        return "No matching records."
-    lines = [f"{r['time']} {r['location']}: {r['description']}" for r in rows]
-    return "\n".join(lines)
+    """Search frames by object type (truck, car, van, person)."""
+    from tools import search_by_object as sb_obj
+    return sb_obj(obj)
 
 
+@tool
 def search_by_time(start: str, end: str) -> str:
-    """From src.tools.py: search frames by time range."""
-    from pathlib import Path
-    from database import FrameDB
-
-    base = Path(__file__).resolve().parent.parent
-    db_path = base / "data" / "drone.db"
-    db = FrameDB(str(db_path))
-    rows = db.by_time(start, end)
-    db.close()
-    if not rows:
-        return "No matching records."
-    lines = [f"{r['time']} {r['location']}: {r['description']}" for r in rows]
-    return "\n".join(lines)
+    """Search frames by time range."""
+    from tools import search_by_time as sb_time
+    return sb_time(start, end)
 
 
+@tool
 def search_by_meaning(query: str, n: int = 5) -> str:
-    """From src.tools.py: semantic search."""
-    from pathlib import Path
-    from semantic_index import SemanticIndex
-
-    base = Path(__file__).resolve().parent.parent
-    chroma_path = base / "data" / "chroma"
-    sem_idx = SemanticIndex(str(chroma_path), daypart_tag=True)
-    results = sem_idx.semantic_search(query, k=n)
-    sem_idx.client.close()
-    if not results:
-        return "No matching records."
-    lines = []
-    for r in results:
-        time = r["metadata"]["time"]
-        location = r["metadata"]["location"]
-        doc = r["document"]
-        lines.append(f"{time} {location}: {doc[:80]}")
-    return "\n".join(lines)
+    """Semantic search for frames matching a query."""
+    from tools import search_by_meaning as sb_meaning
+    return sb_meaning(query, n)
 
 
-def get_alerts(severity: str | None = None) -> str:
-    """From src.tools.py: return one line per alert."""
-    from pathlib import Path
-    from database import FrameDB
-
-    base = Path(__file__).resolve().parent.parent
-    db_path = base / "data" / "drone.db"
-    db = FrameDB(str(db_path))
-    rows = db.get_alerts(severity)
-    db.close()
-    if not rows:
-        return "No matching records."
-    lines = [f"{r['time']} {r['severity']} {r['rule']}: {r['message']}" for r in rows]
-    return "\n".join(lines)
+@tool
+def get_alerts(severity: str = None) -> str:
+    """Return alerts, optionally filtered by severity."""
+    from tools import get_alerts as ga
+    return ga(severity)
 
 
+@tool
 def vehicle_report() -> str:
-    """From src.tools.py: report vehicles with descriptive names."""
-    from pathlib import Path
-    from database import FrameDB
-    from context import build_vehicle_name
-
-    base = Path(__file__).resolve().parent.parent
-    db_path = base / "data" / "drone.db"
-    db = FrameDB(str(db_path))
-
-    vehicle_types = ["truck", "van", "car"]
-    vehicle_data = {}  # descriptive_name -> {"times": set}
-
-    for vtype in vehicle_types:
-        rows = db.get_objects_by_type(vtype)
-        for row in rows:
-            desc_name = build_vehicle_name(row)
-            t = row["time"]
-            if desc_name not in vehicle_data:
-                vehicle_data[desc_name] = set()
-            vehicle_data[desc_name].add(t)
-
-    db.close()
-    if not vehicle_data:
-        return "No matching records."
-
-    lines = []
-    for desc_name in sorted(vehicle_data.keys()):
-        times = sorted(vehicle_data[desc_name])
-        times_str = ", ".join(times)
-        lines.append(f"{desc_name}: seen at {times_str}")
-    return "\n".join(lines)
+    """Report vehicles with descriptive names."""
+    from tools import vehicle_report as vr
+    return vr()
 
 
+@tool
 def summarize_day() -> str:
-    """From src.tools.py: one-sentence day summary."""
-    from pathlib import Path
-    from database import FrameDB
+    """One-sentence day summary."""
+    from tools import summarize_day as sd
+    return sd()
 
-    base = Path(__file__).resolve().parent.parent
-    db_path = base / "data" / "drone.db"
-    db = FrameDB(str(db_path))
 
-    frame_count = db.frame_count()
-    alert_rows = db.get_alerts()
-    high_count = sum(1 for r in alert_rows if r["severity"] == "HIGH")
-    medium_count = sum(1 for r in alert_rows if r["severity"] == "MEDIUM")
-    low_count = sum(1 for r in alert_rows if r["severity"] == "LOW")
-
-    most_serious = None
-    order = {"HIGH": 3, "MEDIUM": 2, "LOW": 1}
-    for row in alert_rows:
-        if most_serious is None or order.get(row["severity"], 0) > order.get(most_serious["severity"], 0):
-            most_serious = row
-
-    vehicle_types = set()
-    for vtype in ["truck", "van", "car"]:
-        if db.by_object(vtype):
-            vehicle_types.add(vtype)
-    person_rows = db.by_object("person")
-    if person_rows:
-        vehicle_types.add("person")
-
-    db.close()
-
-    if frame_count == 0 and not vehicle_types and high_count == 0 and medium_count == 0 and low_count == 0:
-        return "No matching records."
-
-    alert_parts = []
-    if high_count > 0:
-        alert_parts.append(f"{high_count} HIGH")
-    if medium_count > 0:
-        alert_parts.append(f"{medium_count} MEDIUM")
-    if low_count > 0:
-        alert_parts.append(f"{low_count} LOW")
-    alert_str = ", ".join(alert_parts) if alert_parts else "0 alerts"
-
-    vtype_str = ", ".join(sorted(vehicle_types)) if vehicle_types else "no vehicles"
-    ser_str = f"{most_serious['time']} {most_serious['rule']} ({most_serious['severity']})" if most_serious else "no alerts"
-
-    sentence = f"Today: {frame_count} frames, {vtype_str}, {alert_str}, most serious: {ser_str}."
-    return sentence
+TOOLS = [search_by_object, search_by_time, search_by_meaning,
+         get_alerts, vehicle_report, summarize_day]
 
 
 # ---------- Keyword Router (fallback) ----------
 
 KEYWORD_MAP = {
-    "truck": vehicle_report,
-    "vehicle": vehicle_report,
-    "car": vehicle_report,
-    "van": vehicle_report,
-    "night": lambda: get_alerts("HIGH") + " | " + search_by_meaning("night activity"),
-    "suspicious": lambda: get_alerts() + " | " + search_by_meaning("suspicious"),
-    "intruder": lambda: get_alerts("HIGH") + " | " + search_by_meaning("intruder"),
-    "gate": lambda: get_alerts() + " | " + search_by_meaning("gate"),
-    "summary": summarize_day,
-    "summarize": summarize_day,
-    "day": summarize_day,
-    "alert": get_alerts,
+    "truck": "vehicle_report",
+    "vehicle": "vehicle_report",
+    "car": "vehicle_report",
+    "van": "vehicle_report",
+    "night": "night_mode",
+    "suspicious": "suspicious_mode",
+    "intruder": "intruder_mode",
+    "gate": "gate_mode",
+    "summary": "summarize_day",
+    "summarize": "summarize_day",
+    "day": "summarize_day",
+    "alert": "get_alerts",
 }
 
 
@@ -230,11 +94,33 @@ def keyword_router(query: str) -> str:
     Fallback router that matches keywords to tool functions.
     Returns plain text ending with Recommendation:.
     """
+    from tools import (
+        vehicle_report,
+        get_alerts,
+        search_by_meaning,
+        summarize_day,
+    )
+
     q_lower = query.lower()
     # Check exact keyword matches first
-    for keyword, func in KEYWORD_MAP.items():
+    for keyword, func_name in KEYWORD_MAP.items():
         if keyword in q_lower:
-            result = func()
+            if func_name == "vehicle_report":
+                result = vehicle_report()
+            elif func_name == "get_alerts":
+                result = get_alerts()
+            elif func_name == "summarize_day":
+                result = summarize_day()
+            elif func_name == "night_mode":
+                result = get_alerts("HIGH") + " | " + search_by_meaning("night activity")
+            elif func_name == "suspicious_mode":
+                result = get_alerts() + " | " + search_by_meaning("suspicious")
+            elif func_name == "intruder_mode":
+                result = get_alerts("HIGH") + " | " + search_by_meaning("intruder")
+            elif func_name == "gate_mode":
+                result = get_alerts() + " | " + search_by_meaning("gate")
+            else:
+                result = "No matching records."
             return result + "\nRecommendation: Check the drone logs regularly for new alerts."
 
     # Default: semantic search
@@ -257,10 +143,13 @@ class DroneAgent:
         self.llm = None
         if not offline and GROQ_API_KEY:
             try:
+                # Use LangChain's RunnableWithTools for proper tool-calling
+                from langchain_core.runnables import RunnableLambda
                 self.llm = ChatGroq(
                     api_key=GROQ_API_KEY,
                     model=GROQ_MODEL,
                     temperature=0.0,
+                    model_kwargs={"tools": [t.dict() for t in TOOLS], "tool_choice": "auto"},
                 )
             except Exception:
                 self.offline = True
@@ -271,45 +160,48 @@ class DroneAgent:
         After each answer, store the turn in ContextMemory.
         Include ContextMemory.as_text() in the prompt for follow-up context.
         """
-        # Store the question first (answer will follow)
-        # We'll add the turn after we get the answer
-
         if self.offline:
             answer = keyword_router(question)
-            prefix = "(offline mode) "
         else:
             try:
-                # Build a prompt with tools description and conversation context
-                tools_desc = """
+                # Build a prompt with conversation context
+                context = self.ctx.as_text()
+                prompt = f"""You are a drone security analyst assistant.
+
 Available tools:
 - search_by_object(obj): search frames by object type
 - search_by_time(start, end): search frames by time range
-- search_by_meaning(query, n=5): semantic search top-n frames
+- search_by_meaning(query, n=5): semantic search
 - get_alerts(severity=None): return alerts by severity
 - vehicle_report(): report vehicles with descriptive names
 - summarize_day(): one-sentence day summary
 
-Respond in plain text. End your answer with a "Recommendation:" line.
-"""
-                prompt = (
-                    f"{tools_desc}\n\n"
-                    f"{self.ctx.as_text()}\n\n"
-                    f"User question: {question}\n\n"
-                    f"Answer:"
-                )
+Conversation context:
+{context}
+
+User question: {question}
+
+Please respond in plain text, ending with a "Recommendation:" line."""
+
                 response = self.llm([HumanMessage(content=prompt)])
-                answer = response.content if hasattr(response, "content") else str(response)
-                # Ensure Recommendation: is present
-                if "Recommendation:" not in answer:
-                    answer += f"\nRecommendation: Review the analysis results for further action."
-                prefix = ""
+                result = response.content if hasattr(response, "content") else str(response)
+
+                # Check if LLM returned a tool call
+                if hasattr(response, 'additional_kwargs') and 'tool_calls' in response.additional_kwargs:
+                    # Handle tool calls (not fully implemented, fallback to keyword router)
+                    answer = keyword_router(question)
+                else:
+                    answer = result
+                    if "Recommendation:" not in answer:
+                        answer += f"\nRecommendation: Review the analysis results for further action."
             except Exception:
                 # Fallback to offline router on any API error
                 self.offline = True
-                answer = "(offline mode) " + keyword_router(question)
-                prefix = "(offline mode) "
+                answer = keyword_router(question)
 
         # Store turn
         self.ctx.add_turn(question, answer)
 
-        return prefix + answer
+        if self.offline:
+            return "(offline mode) " + answer
+        return answer

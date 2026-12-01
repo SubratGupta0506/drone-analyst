@@ -20,23 +20,19 @@ def build_vehicle_name(obj_data: Dict) -> str:
     color = obj_data.get("color")
     make = obj_data.get("make")
 
-    parts = []
-    if color:
-        parts.append(color)
-    if make:
-        parts.append(make)
-
-    if parts:
-        name = " ".join(parts)
-    elif color is None:
-        name = f"{obj_type} (color unknown)"
+    # Build the name based on what info we have
+    if color and make:
+        # "Blue Ford F150 (truck)" - color + make + type in parens
+        return f"{color} {make} ({obj_type})"
+    elif color:
+        # "Silver car" - color + type (type already describes it)
+        return f"{color} {obj_type}"
+    elif make:
+        # "Silvercar" case shouldn't happen, but handle: make + type
+        return f"{make} ({obj_type})"
     else:
-        name = obj_type
-
-    if obj_type != "vehicle":
-        name = f"{name} ({obj_type})"
-
-    return name
+        # No color, show type with color unknown
+        return f"{obj_type} (color unknown)"
 
 
 class ContextMemory:
