@@ -1,0 +1,552 @@
+[
+  {
+    "frame_id": 1,
+    "time": "00:01",
+    "location": "Main Gate",
+    "altitude_m": 31,
+    "position": {
+      "x": 5.73,
+      "y": 47.98
+    },
+    "description": "A person is standing near the closed Main Gate under the floodlight."
+  },
+  {
+    "frame_id": 2,
+    "time": "00:06",
+    "location": "Main Gate",
+    "altitude_m": 20.6,
+    "position": {
+      "x": 12.13,
+      "y": 51.59
+    },
+    "description": "The same man is pacing slowly back and forth just outside the Main Gate."
+  },
+  {
+    "frame_id": 3,
+    "time": "00:11",
+    "location": "Main Gate",
+    "altitude_m": 37.3,
+    "position": {
+      "x": 6.28,
+      "y": 49.3
+    },
+    "description": "A person continues pacing near the Main Gate entrance looking toward the driveway."
+  },
+  {
+    "frame_id": 4,
+    "time": "00:40",
+    "location": "Back Perimeter",
+    "altitude_m": 15.7,
+    "position": {
+      "x": 47.47,
+      "y": 95.05
+    },
+    "description": "Security floodlights illuminate an undisturbed section of the Back Perimeter wall."
+  },
+  {
+    "frame_id": 5,
+    "time": "01:15",
+    "location": "Front Yard",
+    "altitude_m": 15.7,
+    "position": {
+      "x": 32.29,
+      "y": 51.35
+    },
+    "description": "The Front Yard lawn is completely empty and quiet under dim perimeter lights."
+  },
+  {
+    "frame_id": 6,
+    "time": "01:50",
+    "location": "Warehouse",
+    "altitude_m": 28.6,
+    "position": {
+      "x": 82.48,
+      "y": 75.8
+    },
+    "description": "All Warehouse shutter doors are closed with no movement detected on the loading dock."
+  },
+  {
+    "frame_id": 7,
+    "time": "02:05",
+    "location": "Main Gate",
+    "altitude_m": 35.2,
+    "position": {
+      "x": 5.56,
+      "y": 52.75
+    },
+    "description": "The Main Gate barrier arm is down and locked with the guard booth empty."
+  },
+  {
+    "frame_id": 8,
+    "time": "02:30",
+    "location": "Back Perimeter",
+    "altitude_m": 32.5,
+    "position": {
+      "x": 48.56,
+      "y": 91.9
+    },
+    "description": "An unknown white sedan is parked with headlights off along the Back Perimeter fence."
+  },
+  {
+    "frame_id": 9,
+    "time": "03:20",
+    "location": "Garage",
+    "altitude_m": 38.9,
+    "position": {
+      "x": 78.53,
+      "y": 26.33
+    },
+    "description": "The Garage driveway is empty and silent during the early morning hours."
+  },
+  {
+    "frame_id": 10,
+    "time": "03:55",
+    "location": "Warehouse",
+    "altitude_m": 17.4,
+    "position": {
+      "x": 88.13,
+      "y": 75.93
+    },
+    "description": "A stray cat crosses the concrete apron in front of the Warehouse."
+  },
+  {
+    "frame_id": 11,
+    "time": "04:10",
+    "location": "Parking Area",
+    "altitude_m": 35.2,
+    "position": {
+      "x": 62.07,
+      "y": 25.33
+    },
+    "description": "An empty Parking Area with clean asphalt and no vehicles present."
+  },
+  {
+    "frame_id": 12,
+    "time": "04:40",
+    "location": "Main Gate",
+    "altitude_m": 39.3,
+    "position": {
+      "x": 8.91,
+      "y": 50.47
+    },
+    "description": "Streetlights reflect off the closed metal bars of the Main Gate."
+  },
+  {
+    "frame_id": 13,
+    "time": "05:00",
+    "location": "Main Gate",
+    "altitude_m": 35.7,
+    "position": {
+      "x": 11.07,
+      "y": 53.26
+    },
+    "description": "A person is walking past the Main Gate along the outer sidewalk."
+  },
+  {
+    "frame_id": 14,
+    "time": "05:01",
+    "location": "Main Gate",
+    "altitude_m": 29.4,
+    "position": {
+      "x": 11.84,
+      "y": 45.91
+    },
+    "description": "A man stands briefly at the Main Gate keypad before stepping away."
+  },
+  {
+    "frame_id": 15,
+    "time": "05:30",
+    "location": "Garage",
+    "altitude_m": 20.7,
+    "position": {
+      "x": 78.1,
+      "y": 26.22
+    },
+    "description": "Morning dew covers the empty apron outside the closed Garage doors."
+  },
+  {
+    "frame_id": 16,
+    "time": "06:15",
+    "location": "Back Perimeter",
+    "altitude_m": 20.8,
+    "position": {
+      "x": 46.41,
+      "y": 93
+    },
+    "description": "Quiet scene along the Back Perimeter fence line at dawn with no activity."
+  },
+  {
+    "frame_id": 17,
+    "time": "06:45",
+    "location": "Parking Area",
+    "altitude_m": 30.9,
+    "position": {
+      "x": 58.78,
+      "y": 23.83
+    },
+    "description": "A maintenance worker sweeps near the edge of the Parking Area."
+  },
+  {
+    "frame_id": 18,
+    "time": "07:10",
+    "location": "Front Yard",
+    "altitude_m": 20.2,
+    "position": {
+      "x": 32.9,
+      "y": 53.93
+    },
+    "description": "Empty Front Yard grass and pathways with sprinklers off and no people around."
+  },
+  {
+    "frame_id": 19,
+    "time": "07:40",
+    "location": "Main Gate",
+    "altitude_m": 31.2,
+    "position": {
+      "x": 10.98,
+      "y": 47.04
+    },
+    "description": "The Main Gate opens automatically as morning shift operations begin."
+  },
+  {
+    "frame_id": 20,
+    "time": "08:00",
+    "location": "Parking Area",
+    "altitude_m": 33.2,
+    "position": {
+      "x": 56.97,
+      "y": 23.92
+    },
+    "description": "A silver staff car arrives and pulls into a marked bay in the Parking Area."
+  },
+  {
+    "frame_id": 21,
+    "time": "08:35",
+    "location": "Warehouse",
+    "altitude_m": 39.7,
+    "position": {
+      "x": 86.26,
+      "y": 75.51
+    },
+    "description": "A forklift moves pallets just inside the open Warehouse bay door."
+  },
+  {
+    "frame_id": 22,
+    "time": "09:15",
+    "location": "Parking Area",
+    "altitude_m": 32.1,
+    "position": {
+      "x": 63.09,
+      "y": 27.48
+    },
+    "description": "A white delivery van stops near the loading curb in the Parking Area."
+  },
+  {
+    "frame_id": 23,
+    "time": "09:50",
+    "location": "Front Yard",
+    "altitude_m": 20.7,
+    "position": {
+      "x": 30.79,
+      "y": 48.34
+    },
+    "description": "A gardener trims hedges along the east border of the Front Yard."
+  },
+  {
+    "frame_id": 24,
+    "time": "10:15",
+    "location": "Garage",
+    "altitude_m": 21.7,
+    "position": {
+      "x": 77.4,
+      "y": 33.99
+    },
+    "description": "A mechanic rolls a tool cart inside the open Garage bay."
+  },
+  {
+    "frame_id": 25,
+    "time": "10:45",
+    "location": "Back Perimeter",
+    "altitude_m": 36.9,
+    "position": {
+      "x": 48.33,
+      "y": 96.4
+    },
+    "description": "Nothing is happening along the Back Perimeter service road under clear skies."
+  },
+  {
+    "frame_id": 26,
+    "time": "11:10",
+    "location": "Main Gate",
+    "altitude_m": 24.9,
+    "position": {
+      "x": 13.73,
+      "y": 49.63
+    },
+    "description": "A courier on a motorcycle stops briefly at the Main Gate intercom."
+  },
+  {
+    "frame_id": 27,
+    "time": "11:40",
+    "location": "Parking Area",
+    "altitude_m": 21.6,
+    "position": {
+      "x": 57.72,
+      "y": 25.55
+    },
+    "description": "Two compact cars are neatly parked in the center row of the Parking Area."
+  },
+  {
+    "frame_id": 28,
+    "time": "12:00",
+    "location": "Garage",
+    "altitude_m": 21.6,
+    "position": {
+      "x": 80.76,
+      "y": 33.58
+    },
+    "description": "A Blue Ford F150 pickup truck is parked directly in front of the Garage bay door."
+  },
+  {
+    "frame_id": 29,
+    "time": "12:45",
+    "location": "Warehouse",
+    "altitude_m": 25,
+    "position": {
+      "x": 82.47,
+      "y": 79.48
+    },
+    "description": "A box truck backs up to the Warehouse loading dock for afternoon dispatch."
+  },
+  {
+    "frame_id": 30,
+    "time": "13:30",
+    "location": "Front Yard",
+    "altitude_m": 27.7,
+    "position": {
+      "x": 31.32,
+      "y": 45.92
+    },
+    "description": "The Front Yard remains quiet and unoccupied during the midday break."
+  },
+  {
+    "frame_id": 31,
+    "time": "14:05",
+    "location": "Parking Area",
+    "altitude_m": 17.7,
+    "position": {
+      "x": 61.15,
+      "y": 27.63
+    },
+    "description": "A dark grey sedan parks near the visitor sign in the Parking Area."
+  },
+  {
+    "frame_id": 32,
+    "time": "14:50",
+    "location": "Main Gate",
+    "altitude_m": 25.6,
+    "position": {
+      "x": 6.07,
+      "y": 48.93
+    },
+    "description": "A security guard checks a clipboard beside the Main Gate booth."
+  },
+  {
+    "frame_id": 33,
+    "time": "15:20",
+    "location": "Warehouse",
+    "altitude_m": 39.9,
+    "position": {
+      "x": 85.26,
+      "y": 79.24
+    },
+    "description": "Quiet exterior around the Warehouse with sealed doors and empty walkways."
+  },
+  {
+    "frame_id": 34,
+    "time": "15:55",
+    "location": "Garage",
+    "altitude_m": 36.5,
+    "position": {
+      "x": 75.6,
+      "y": 31.99
+    },
+    "description": "A utility pickup truck drives past the Garage toward the back service lane."
+  },
+  {
+    "frame_id": 35,
+    "time": "16:25",
+    "location": "Front Yard",
+    "altitude_m": 32,
+    "position": {
+      "x": 35.33,
+      "y": 47.9
+    },
+    "description": "Two employees walk along the paved footpath across the Front Yard."
+  },
+  {
+    "frame_id": 36,
+    "time": "17:00",
+    "location": "Warehouse",
+    "altitude_m": 31,
+    "position": {
+      "x": 81.5,
+      "y": 74.41
+    },
+    "description": "Staff close and latch the main rolling shutters at the Warehouse."
+  },
+  {
+    "frame_id": 37,
+    "time": "17:30",
+    "location": "Garage",
+    "altitude_m": 26.3,
+    "position": {
+      "x": 84.08,
+      "y": 33.38
+    },
+    "description": "The Blue F150 truck returns and parks beside the Garage entrance."
+  },
+  {
+    "frame_id": 38,
+    "time": "17:45",
+    "location": "Parking Area",
+    "altitude_m": 21.6,
+    "position": {
+      "x": 60.01,
+      "y": 22.11
+    },
+    "description": "The silver staff car exits the Parking Area heading toward the main road."
+  },
+  {
+    "frame_id": 39,
+    "time": "18:15",
+    "location": "Main Gate",
+    "altitude_m": 37.8,
+    "position": {
+      "x": 13.33,
+      "y": 48.19
+    },
+    "description": "Evening traffic passes outside the Main Gate while the gate remains closed."
+  },
+  {
+    "frame_id": 40,
+    "time": "18:50",
+    "location": "Garage",
+    "altitude_m": 31,
+    "position": {
+      "x": 80.98,
+      "y": 26.88
+    },
+    "description": "The Garage bay doors are closed with exterior motion lights on standby."
+  },
+  {
+    "frame_id": 41,
+    "time": "19:15",
+    "location": "Parking Area",
+    "altitude_m": 34.1,
+    "position": {
+      "x": 60.35,
+      "y": 27.51
+    },
+    "description": "Only one parked car remains under the overhead lamps in the Parking Area."
+  },
+  {
+    "frame_id": 42,
+    "time": "19:40",
+    "location": "Back Perimeter",
+    "altitude_m": 28.3,
+    "position": {
+      "x": 45.51,
+      "y": 93.42
+    },
+    "description": "Empty gravel path along the Back Perimeter fence as evening settles in."
+  },
+  {
+    "frame_id": 43,
+    "time": "20:20",
+    "location": "Warehouse",
+    "altitude_m": 15.5,
+    "position": {
+      "x": 88.86,
+      "y": 78.41
+    },
+    "description": "Perimeter motion sensors blink green along the dark Warehouse wall."
+  },
+  {
+    "frame_id": 44,
+    "time": "20:59",
+    "location": "Main Gate",
+    "altitude_m": 35.8,
+    "position": {
+      "x": 8.27,
+      "y": 46.02
+    },
+    "description": "A person approaches the Main Gate pedestrian walkway at dusk."
+  },
+  {
+    "frame_id": 45,
+    "time": "21:00",
+    "location": "Main Gate",
+    "altitude_m": 37,
+    "position": {
+      "x": 14.02,
+      "y": 46.27
+    },
+    "description": "A man stands near the Main Gate sensor post as night lighting activates."
+  },
+  {
+    "frame_id": 46,
+    "time": "21:45",
+    "location": "Front Yard",
+    "altitude_m": 27.1,
+    "position": {
+      "x": 31.12,
+      "y": 52.35
+    },
+    "description": "Silent, empty Front Yard illuminated only by low garden bollards."
+  },
+  {
+    "frame_id": 47,
+    "time": "22:10",
+    "location": "Parking Area",
+    "altitude_m": 34.1,
+    "position": {
+      "x": 56.66,
+      "y": 24.78
+    },
+    "description": "An empty Parking Area under sodium vapor lights with no movement."
+  },
+  {
+    "frame_id": 48,
+    "time": "22:45",
+    "location": "Back Perimeter",
+    "altitude_m": 28.7,
+    "position": {
+      "x": 47.89,
+      "y": 98.35
+    },
+    "description": "Wind rustles the trees outside the Back Perimeter fence with no intruders."
+  },
+  {
+    "frame_id": 49,
+    "time": "23:15",
+    "location": "Main Gate",
+    "altitude_m": 25.6,
+    "position": {
+      "x": 7.41,
+      "y": 50.35
+    },
+    "description": "The Main Gate is left wide open with no vehicles or guards visible nearby."
+  },
+  {
+    "frame_id": 50,
+    "time": "23:50",
+    "location": "Warehouse",
+    "altitude_m": 33.2,
+    "position": {
+      "x": 82.31,
+      "y": 73.31
+    },
+    "description": "Quiet Warehouse exterior at night with all loading bays dark and empty."
+  }
+]

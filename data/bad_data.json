@@ -1,0 +1,5 @@
+[
+  {"frame_id": 101, "location": "Gar", "altitude_m": 0, "position": {"x": 1, "y": 1}, "description": "Truck at garage"},
+  {"frame_id": 102, "time": "25:101", "location": "Main Gate", "altitude_m": 20, "position": {"x": 1, "y": 1}, "description": "Person at gate"},
+  {"frame_id": 103, "time": "90:00", "location": "Main Gate", "altitude_m": 20, "position": {"x": 1, "y": 1}, "description": ""}
+]
