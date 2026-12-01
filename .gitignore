@@ -7,3 +7,7 @@ chroma_db/
 *.db
 data/videos/
 data/frames/
+data/chroma_plain/
+data/chroma_tagged/
+data/chroma/
+data/demo.db

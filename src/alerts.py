@@ -42,6 +42,21 @@ def vehicle_key(obj: DetectedObject) -> str:
     return f"{obj.color} {obj.type}" if obj.color else obj.type
 
 
+def night_session_key(time_str: str, night_start: str = "21:00") -> int:
+    """
+    Compute night session key based on time.
+    21:00-23:59 belongs to that day's night (returns day number from start).
+    00:00-04:59 belongs to the previous day's night (returns day number - 1).
+    Returns an integer that uniquely identifies each night session.
+    """
+    t = time_to_minutes(time_str)
+    start = time_to_minutes(night_start)  # 21:00 = 1260
+    if start <= t:  # 21:00-23:59: belongs to current day
+        return t // 1440  # Day number from midnight
+    else:  # 00:00-04:59: belongs to previous day
+        return (t // 1440) - 1  # Previous day number
+
+
 @dataclass
 class AlertEngine:
     """
@@ -60,7 +75,7 @@ class AlertEngine:
         """Return True if this rule+location was alerted within dedupe window."""
         key = (rule, location)
         last = self._last_alert.get(key, -9999)
-        if now - last < self.config["dedupe_minutes"]:
+        if now - last <= self.config["dedupe_minutes"]:  # <=: same rule+location muted when elapsed <= 10 min
             return True
         self._last_alert[key] = now
         return False
@@ -95,13 +110,16 @@ class AlertEngine:
         # --- R-F: Returning intruder at Main Gate at night (HIGH) ---
         # Track visits by person at Main Gate during night hours
         # A "visit" is a contiguous presence; new visit starts after gap >= return_gap_minutes
+        # Night sessions: 21:00-23:59 belongs to that day's night; 00:00-04:59 belongs to previous day's night
         has_person = any(o.type == "person" for o in objects)
         if has_person and frame.location == "Main Gate" and is_night_time:
-            visits = self._person_visits.setdefault("Main Gate", [])
+            # Get night session key to track visits per night session
+            session_key = f"Main Gate_{night_session_key(frame.time, self.config['night_start'])}"
+            visits = self._person_visits.setdefault(session_key, [])
             # If this is the first visit, or gap from last visit >= return_gap_minutes, it's a new visit
             if not visits or (now - visits[-1] >= self.config["return_gap_minutes"]):
                 visits.append(now)
-            # Check if we have 2+ night visits
+            # Check if we have 2+ night visits in this session
             if len(visits) >= 2:
                 if not self._dedupe("R-F", frame.location, now):
                     times_str = ", ".join(f"{t//60:02d}:{t%60:02d}" for t in visits)

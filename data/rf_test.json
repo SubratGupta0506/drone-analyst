@@ -1,0 +1,4 @@
+[
+  {"frame_id": 1, "time": "21:30", "location": "Main Gate", "altitude_m": 20, "position": {"x": 1, "y": 1}, "description": "A person stands near the Main Gate."},
+  {"frame_id": 2, "time": "23:00", "location": "Main Gate", "altitude_m": 20, "position": {"x": 1, "y": 1}, "description": "A person walks near the Main Gate."}
+]
