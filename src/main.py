@@ -31,9 +31,13 @@ def main():
     frames = load_frames(str(data_path))
     engine = AlertEngine()
 
-    # Initialize DB and semantic index (no deletion - upserts handle re-runs)
+    # Initialize DB and semantic index
     db = FrameDB(str(db_path))
     sem_idx = SemanticIndex(str(chroma_path), daypart_tag=DAYPART_TAG)
+
+    # Clear alerts, objects, and reset frame index_status at start of each run
+    # This ensures alerts removed by rule changes don't survive
+    db.clear_alerts_objects()
 
     alert_counts = Counter()
     total_alerts = 0

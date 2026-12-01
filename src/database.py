@@ -173,6 +173,23 @@ class FrameDB:
         )
         return [self._row_to_frame(cur.description, row) for row in cur.fetchall()]
 
+    def get_objects_by_type(self, type: str) -> List[Dict]:
+        """
+        Return all objects of given type with their details (time, location, type, color, make, activity).
+        Case-insensitive match on object type.
+        """
+        cur = self.conn.execute(
+            """
+            SELECT f.time, f.location, o.type, o.color, o.make, o.activity
+            FROM frames f
+            JOIN objects o ON o.frame_id = f.frame_id
+            WHERE o.type LIKE ?
+            ORDER BY f.minutes_since_midnight
+            """,
+            (f"%{type.lower()}%",),
+        )
+        return [dict(zip([d[0] for d in cur.description], row)) for row in cur.fetchall()]
+
     def by_location(self, name: str) -> List[Dict]:
         """Return frames at the given location, case-insensitive."""
         cur = self.conn.execute(
@@ -253,6 +270,16 @@ class FrameDB:
             "UPDATE frames SET index_status = 'indexed' WHERE frame_id = ?",
             (frame_id,)
         )
+        self.conn.commit()
+
+    def clear_alerts_objects(self) -> None:
+        """
+        Clear alerts and objects tables, reset frames index_status to 'pending'.
+        Called at start of each run to ensure clean state.
+        """
+        self.conn.execute("DELETE FROM alerts")
+        self.conn.execute("DELETE FROM objects")
+        self.conn.execute("UPDATE frames SET index_status = 'pending'")
         self.conn.commit()
 
     def pending_count(self) -> int:

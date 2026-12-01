@@ -117,7 +117,8 @@ class AlertEngine:
             session_key = f"Main Gate_{night_session_key(frame.time, self.config['night_start'])}"
             visits = self._person_visits.setdefault(session_key, [])
             # If this is the first visit, or gap from last visit >= return_gap_minutes, it's a new visit
-            if not visits or (now - visits[-1] >= self.config["return_gap_minutes"]):
+            is_new_visit = not visits or (now - visits[-1] >= self.config["return_gap_minutes"])
+            if is_new_visit:
                 visits.append(now)
             # Check if we have 2+ night visits in this session
             if len(visits) >= 2:
@@ -131,6 +132,23 @@ class AlertEngine:
                         severity="HIGH",
                         message=f"Returning intruder at Main Gate: {len(visits)} night visits ({times_str})."
                     ))
+            # Check if person returned from a DIFFERENT night session (cross-session return)
+            # This fires when it's the first visit in current session but there were visits before
+            elif is_new_visit:
+                for other_key, other_visits in self._person_visits.items():
+                    if other_key != session_key and other_visits:
+                        # Person was in a different night session before - this is a return
+                        if not self._dedupe("R-F", frame.location, now):
+                            time_str = f"{other_visits[0]//60:02d}:{other_visits[0]%60:02d}"
+                            candidates.append(Alert(
+                                frame_id=frame.frame_id,
+                                time=frame.time,
+                                location=frame.location,
+                                rule="R-F",
+                                severity="HIGH",
+                                message=f"Returning intruder at Main Gate from {time_str}: {len(visits)+len(other_visits)} total night visits."
+                            ))
+                        break
 
         # --- R-A: Person at Main Gate at night (HIGH) ---
         if has_person and frame.location == "Main Gate" and is_night_time:

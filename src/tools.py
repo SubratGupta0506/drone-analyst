@@ -10,6 +10,7 @@ from pathlib import Path
 
 from database import FrameDB
 from semantic_index import SemanticIndex
+from context import build_vehicle_name
 
 
 def search_by_object(obj: str) -> str:
@@ -180,29 +181,31 @@ def vehicle_report() -> str:
         db_path = base / "data" / "drone.db"
         db = FrameDB(str(db_path))
 
-        # Get unique vehicle sightings using by_object queries
-        # by_object returns frames containing objects of that type
+        # Get vehicle objects with details using get_objects_by_type
         vehicle_types = ["truck", "van", "car"]
-        vehicle_sightings = {}  # type -> set of times
+        # Group by descriptive name to aggregate sightings
+        vehicle_data = {}  # descriptive_name -> {"times": set, "details": {}}
 
         for vtype in vehicle_types:
-            rows = db.by_object(vtype)
+            rows = db.get_objects_by_type(vtype)
             for row in rows:
+                # Build descriptive name from color, make, and type
+                desc_name = build_vehicle_name(row)
                 t = row["time"]
-                if vtype not in vehicle_sightings:
-                    vehicle_sightings[vtype] = set()
-                vehicle_sightings[vtype].add(t)
+                if desc_name not in vehicle_data:
+                    vehicle_data[desc_name] = {"times": set(), "details": row}
+                vehicle_data[desc_name]["times"].add(t)
 
         db.close()
 
-        if not vehicle_sightings:
+        if not vehicle_data:
             return "No matching records."
 
         lines = []
-        for vtype in sorted(vehicle_sightings.keys()):
-            times = sorted(vehicle_sightings[vtype])
+        for desc_name in sorted(vehicle_data.keys()):
+            times = sorted(vehicle_data[desc_name]["times"])
             times_str = ", ".join(times)
-            lines.append(f"{vtype}: seen at {times_str}")
+            lines.append(f"{desc_name}: seen at {times_str}")
 
         return "\n".join(lines)
     except Exception:
