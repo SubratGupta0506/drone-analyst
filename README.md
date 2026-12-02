@@ -1,3 +1,9 @@
+---
+title: Drone Watch
+emoji: 🚁
+sdk: gradio
+app_file: app.py
+---
 # Drone Security Analyst Agent
  
 A prototype of an AI security analyst for a docked drone that watches a fixed property every day. It reads simulated telemetry and frame descriptions, logs what it sees, raises rule-based alerts, indexes every frame so it can be searched later, and answers follow-up questions through an LLM agent.
