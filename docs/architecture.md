@@ -1,3 +1,8 @@
+![System architecture](architecture_system.png)
+![Frame processing flow](frame_processing.png)
+![Alert rules](alert_rules.png)
+![SQLite data model](sqlite_data_model.png)
+![Agent and context flow](agent_context_flow.png)
 # Architecture and Design
 
 ## 1. System architecture
