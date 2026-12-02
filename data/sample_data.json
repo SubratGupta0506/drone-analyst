@@ -318,7 +318,7 @@
     },
     "description": "A box truck backs up to the Warehouse loading dock for afternoon dispatch."
   },
-  {
+  {   
     "frame_id": 30,
     "time": "13:30",
     "location": "Front Yard",
