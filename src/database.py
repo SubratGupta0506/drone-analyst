@@ -5,7 +5,6 @@ Maps models.Frame/DetectedObject/Alert dataclasses onto three tables
 with indexes and safe parameterized queries.
 """
 import sqlite3
-from pathlib import Path
 from typing import Dict, List, Optional
 
 from models import Frame, DetectedObject, Alert
@@ -48,15 +47,23 @@ class FrameDB:
             "CREATE INDEX IF NOT EXISTS ix_frames_location ON frames(location COLLATE NOCASE)"
         )
 
+        # Migration: an older objects table (key = frame_id + type) crashed when one frame
+        # held two objects of the same type. objects is derived data (main.py rebuilds it),
+        # so an old-schema table is simply dropped and recreated.
+        cols = [r[1] for r in con.execute("PRAGMA table_info(objects)").fetchall()]
+        if cols and "obj_index" not in cols:
+            con.execute("DROP TABLE objects")
+
         con.execute(
             """
             CREATE TABLE IF NOT EXISTS objects(
                 frame_id        INTEGER NOT NULL REFERENCES frames(frame_id),
+                obj_index       INTEGER NOT NULL,
                 type            TEXT NOT NULL,
                 color           TEXT,
                 make            TEXT,
                 activity        TEXT,
-                PRIMARY KEY (frame_id, type)
+                PRIMARY KEY (frame_id, obj_index)
             )
             """
         )
@@ -83,10 +90,9 @@ class FrameDB:
     def add_frame(self, frame: Frame, objects: List[DetectedObject]) -> None:
         """Insert one frame and its detected objects in a single transaction.
 
-        Re-adding the same frame_id replaces the old rows (no duplicates).
-        Objects table has PRIMARY KEY (frame_id, type) so INSERT OR REPLACE deduplicates.
-        Before inserting new objects, we delete existing ones for this frame_id
-        to ensure a full replacement when the same frame_id is re-added.
+        Re-adding the same frame_id replaces the frame row and ALL its objects.
+        Each object is keyed by its position (obj_index), so a frame may hold
+        several objects of the same type (for example two cars).
         """
         con = self.conn
         con.execute(
@@ -106,24 +112,17 @@ class FrameDB:
                 frame.description,
             ),
         )
-        # Delete existing objects for this frame before inserting new ones
-        # so that re-adding a frame fully replaces its object list
         con.execute("DELETE FROM objects WHERE frame_id = ?", (frame.frame_id,))
-        for obj in objects:
-            con.execute(
-                """
-                INSERT INTO objects
-                (frame_id, type, color, make, activity)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (
-                    frame.frame_id,
-                    obj.type,
-                    obj.color,
-                    obj.make,
-                    obj.activity,
-                ),
-            )
+        con.executemany(
+            """
+            INSERT INTO objects (frame_id, obj_index, type, color, make, activity)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (frame.frame_id, i, o.type, o.color, o.make, o.activity)
+                for i, o in enumerate(objects)
+            ],
+        )
         con.commit()
 
     def add_alert(self, alert: Alert) -> None:
@@ -148,10 +147,7 @@ class FrameDB:
     # ------------------------------------------------------------------ query methods
 
     def by_time(self, start: str, end: str) -> List[Dict]:
-        """Return frames with time in [start, end) ordered by time.
-
-        start inclusive, end exclusive - same semantics as the night rule.
-        """
+        """Return frames with time in [start, end) ordered by time."""
         cur = self.conn.execute(
             """
             SELECT frame_id, time, minutes_since_midnight, location, altitude, x, y, description
@@ -180,8 +176,8 @@ class FrameDB:
 
     def get_objects_by_type(self, type: str) -> List[Dict]:
         """
-        Return all objects of given type with their details (time, location, type, color, make, activity).
-        Case-insensitive match on object type.
+        Return all objects of given type with their details
+        (time, location, type, color, make, activity). Case-insensitive match.
         """
         cur = self.conn.execute(
             """
@@ -189,7 +185,7 @@ class FrameDB:
             FROM frames f
             JOIN objects o ON o.frame_id = f.frame_id
             WHERE o.type LIKE ?
-            ORDER BY f.minutes_since_midnight
+            ORDER BY f.minutes_since_midnight, o.obj_index
             """,
             (f"%{type.lower()}%",),
         )
@@ -245,43 +241,41 @@ class FrameDB:
                 ORDER BY time
                 """
             )
-        return [{"frame_id": row[0], "rule": row[1], "severity": row[2], "message": row[3], "time": row[4]} for row in cur.fetchall()]
+        return [
+            {"frame_id": row[0], "rule": row[1], "severity": row[2],
+             "message": row[3], "time": row[4]}
+            for row in cur.fetchall()
+        ]
 
     # ------------------------------------------------------------------ row helpers
 
     @staticmethod
     def _row_to_frame(desc, row):
-        """Convert a (description,) + tuple row into a plain dict."""
+        """Convert a cursor row into a plain dict."""
         keys = [d[0] for d in desc]
         return dict(zip(keys, row))
 
     # ------------------------------------------------------------------ count helpers
 
     def frame_count(self) -> int:
-        cur = self.conn.execute("SELECT COUNT(*) FROM frames")
-        return cur.fetchone()[0]
+        return self.conn.execute("SELECT COUNT(*) FROM frames").fetchone()[0]
 
     def object_count(self) -> int:
-        cur = self.conn.execute("SELECT COUNT(*) FROM objects")
-        return cur.fetchone()[0]
+        return self.conn.execute("SELECT COUNT(*) FROM objects").fetchone()[0]
 
     def alert_count(self) -> int:
-        cur = self.conn.execute("SELECT COUNT(*) FROM alerts")
-        return cur.fetchone()[0]
+        return self.conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0]
 
     def mark_indexed(self, frame_id: int) -> None:
         """Mark a frame as indexed in ChromaDB."""
         self.conn.execute(
             "UPDATE frames SET index_status = 'indexed' WHERE frame_id = ?",
-            (frame_id,)
+            (frame_id,),
         )
         self.conn.commit()
 
     def clear_alerts_objects(self) -> None:
-        """
-        Clear alerts and objects tables, reset frames index_status to 'pending'.
-        Called at start of each run to ensure clean state.
-        """
+        """Clear alerts and objects, reset frames index_status to 'pending'."""
         self.conn.execute("DELETE FROM alerts")
         self.conn.execute("DELETE FROM objects")
         self.conn.execute("UPDATE frames SET index_status = 'pending'")
@@ -289,8 +283,9 @@ class FrameDB:
 
     def pending_count(self) -> int:
         """Count frames still pending indexing."""
-        cur = self.conn.execute("SELECT COUNT(*) FROM frames WHERE index_status = 'pending'")
-        return cur.fetchone()[0]
+        return self.conn.execute(
+            "SELECT COUNT(*) FROM frames WHERE index_status = 'pending'"
+        ).fetchone()[0]
 
     def close(self) -> None:
         self.conn.close()
@@ -307,12 +302,10 @@ if __name__ == "__main__":
     data_path = base / "data" / "sample_data.json"
     db_path = base / "data" / "demo.db"
 
-    # Delete old DB for clean demo
     if db_path.exists():
         db_path.unlink()
 
     db = FrameDB(str(db_path))
-
     frames = load_frames(str(data_path))
     engine = AlertEngine()
 
@@ -323,15 +316,12 @@ if __name__ == "__main__":
         if alert:
             db.add_alert(alert)
 
-    # --- get_alerts("HIGH") ---
     print("=== HIGH Alerts ===")
     for row in db.get_alerts("HIGH"):
         print(f"  {row['time']}  {row['rule']}  {row['message']}")
 
-    # --- alert counts by severity ---
     print("\n=== Alert counts ===")
     for sev in ["HIGH", "MEDIUM", "LOW"]:
-        rows = db.get_alerts(sev)
-        print(f"  {sev}: {len(rows)}")
+        print(f"  {sev}: {len(db.get_alerts(sev))}")
 
     db.close()
