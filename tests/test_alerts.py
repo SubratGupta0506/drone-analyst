@@ -525,3 +525,26 @@ def test_r_e_repeat_vehicle():
     if alert2:
         assert alert2.rule == "R-E", f"Expected R-E alert, got {alert2.rule}"
         assert alert2.severity == "LOW"
+        
+        
+def test_loitering_at_warehouse_fires_but_not_at_garage(alert_engine):
+    """Mine: 3 person frames in 15 min at the Warehouse raise R-B, but not at the Garage (not restricted)"""
+    from alerts import AlertEngine
+    from models import Frame
+    from pipeline import extract_objects
+
+    def run(location):
+        engine = AlertEngine()
+        rules = []
+        for i, t in enumerate(["14:00", "14:05", "14:10"]):
+            h, m = map(int, t.split(":"))
+            frame = Frame(frame_id=i + 1, time=t, minutes=h * 60 + m, location=location,
+                          altitude_m=20.0, x=1.0, y=1.0,
+                          description=f"A person is walking near the {location}.")
+            alert = engine.process(frame, extract_objects(frame.description))
+            if alert:
+                rules.append(alert.rule)
+        return rules
+
+    assert "R-B" in run("Warehouse")
+    assert "R-B" not in run("Garage")
