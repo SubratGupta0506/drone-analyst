@@ -9,7 +9,9 @@ app_file: app.py
 A prototype of an AI security analyst for a docked drone that watches a fixed property every day. It reads simulated telemetry and frame descriptions, logs what it sees, raises rule-based alerts, indexes every frame so it can be searched later, and answers follow-up questions through an LLM agent.
  
 > **Live demo:** https://subrat05-drone-watch.hf.space
-> **Demo videos:** https://drive.google.com/drive/folders/1x8XpD4bszd4WLtwAkLInNKuuhOrewu1I?usp=sharing
+
+> **Demo videos:** https://drive.google.com/drive/folders/1x8XpD4bszd4WLtwAkLInNKuuhOrewu1I?usp=sharing 
+
 > **Report (PDF):** https://drive.google.com/drive/folders/15JExebyGWrMXJKoqRhCjjDp5yg6-sO1G?usp=sharing
  
 **Important:** frame descriptions in this prototype are **simulated text**, not output from a vision model. The assignment allows this. The system reasons over those descriptions, and a real vision model could replace the text source without changing anything after it (see [Future work](#future-work)).
