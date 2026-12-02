@@ -127,13 +127,15 @@ ALERT [MEDIUM]: Unknown vehicle at night at Back Perimeter, 02:30.
 Blue Ford F150 parked at Garage, 12:00.
 Blue Ford F150 spotted at Garage, 17:30.
 ALERT [LOW]: Repeat visitor: Blue Ford F150 seen 2 times today (12:00, 17:30).
+Silver Car spotted at Parking Area, 08:00.
+ALERT [LOW]: Repeat visitor: Silver car seen 2 times today (08:00, 17:45).
 Person at Main Gate, 21:00.
 ALERT [HIGH]: Returning person at Main Gate: 2 night-hour visits today (00:01, 21:00).
 ALERT [HIGH]: Gate open at night at Main Gate, 23:15.
  
 === Summary ===
 Frames processed: 50
-Total alerts: 8   (HIGH 3, MEDIUM 2, LOW 3)
+Total alerts: 7   (HIGH 3, MEDIUM 2, LOW 2)
 ```
  
 _Replace this block with your own latest output if the wording differs._
@@ -196,7 +198,7 @@ An independent critique of the first architecture was requested from two other A
  
 ## Testing
  
-The test suite is in `tests/`. Fast run: **55 passed, 1 skipped** (a live Groq test that only runs when `RUN_LIVE_TESTS=1`). Slow run (embedding model and scale tests): **9 passed**.
+The test suite is in `tests/`. Fast run: **59 passed, 1 skipped** (a live Groq test that only runs when `RUN_LIVE_TESTS=1`). Slow run (embedding model and scale tests): **9 passed**.
  
 - Unit tests for the pipeline, alert rules, database and semantic index
 - The LLM is replaced by a fake model in agent tests, so the suite runs offline

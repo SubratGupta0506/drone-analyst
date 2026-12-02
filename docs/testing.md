@@ -26,8 +26,8 @@ Agent tests that read the real database need `python src/main.py` to have been r
  
 | Run | Result |
 |---|---|
-| Fast (`-m "not slow"`) | 56 passed, 1 skipped (live test), 9 deselected, about 30 s |
-| Slow (`-m slow`) | 9 passed, about 70 s |
+| Fast (`-m "not slow"`) | 59 passed, 1 skipped (live test), 9 deselected, about 105.72 s |
+| Slow (`-m slow`) | 9 passed, about 77.33 s |
  
 Screenshot of the fast run: `docs/pytest_screenshot.png`
  
@@ -55,6 +55,7 @@ Screenshot of the fast run: `docs/pytest_screenshot.png`
 | Alerts | `test_one_alert_per_frame_highest_severity` | Only the highest severity is returned per frame | Passed |
 | Alerts | `test_frame_no_objects_returns_none` | A frame with no objects raises nothing | Passed |
 | Alerts | `test_r_e_repeat_vehicle` | Second sighting of a vehicle raises a LOW repeat-visitor alert | Passed |
+| Alerts | `test_unidentified_vehicles_do_not_trigger_repeat_visitor` | Two trucks with no color or make are not incorrectly identified as the same vehicle | Passed |
 | Alerts (mine) | `test_loitering_at_warehouse_fires_but_not_at_garage` | 3 person frames within 15 minutes at the Warehouse raise R-B, but the same at the Garage (not a restricted location) does not. Written by me, not generated | Passed |
 | Returning person | `test_rf_fires_for_two_visits_in_the_same_night` | 21:30 and 23:00 raise one HIGH alert | Passed |
 | Returning person | `test_rf_fires_for_visits_on_both_sides_of_midnight` | 00:01 and 21:00 count as two visits (design choice) | Passed |
@@ -75,9 +76,11 @@ Screenshot of the fast run: `docs/pytest_screenshot.png`
 | Database | `test_pending_index_count` | Pending count drops after marking indexed | Passed |
 | Agent and tools | `test_tool_search_by_object_truck_lines` | Truck search shows 12:00 and 17:30 | Passed |
 | Agent and tools | `test_tool_search_by_time_range` | Time search starts at 00:01, 00:06, 00:11 and stays in range | Passed |
+| Agent and tools | `test_tool_search_by_time_wraps_midnight` | Time search from 21:00 to 05:00 includes both sides of midnight and excludes times outside the range | Passed |
 | Agent and tools | `test_tool_get_alerts_high_only` | HIGH filter returns only HIGH lines | Passed |
 | Agent and tools | `test_tools_return_no_records_message_for_unknown_input` | Unknown input gives "No matching records." | Passed |
 | Agent and tools | `test_t18_summarize_day_is_one_sentence` | Summary is exactly one sentence | Passed |
+| Agent and tools | `test_summary_names_the_high_alerts_in_one_sentence` | Summary is one sentence, ends with a period, and mentions the HIGH alert count and Main Gate | Passed |
 | Agent and tools | `test_t17_vehicle_question_gives_llm_the_vehicle_records` | The LLM receives truck, van and car records for a vehicle question | Passed |
 | Agent and tools | `test_agent_passes_tool_arguments_to_the_tool` | Tool arguments chosen by the LLM reach the tool | Passed |
 | Agent and tools | `test_five_follow_up_questions_carry_earlier_turns` | On question 5 the LLM context contains question 1 | Passed |

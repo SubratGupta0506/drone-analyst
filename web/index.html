@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drone Watch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#E8EEF2;--card:#F7FAFB;--ink:#14213D;--teal:#0F5C63;--orange:#FF7A1A;--red:#D9381E;--amber:#F2A900;--night:#0E1730}
+@media (prefers-color-scheme: dark){:root{--paper:#E8EEF2}} /* design is a light blueprint on purpose */
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font-family:'Space Mono',ui-monospace,Consolas,monospace;font-size:14px;
+background-color:var(--paper);background-image:linear-gradient(#cfdbe3 1px,transparent 1px),linear-gradient(90deg,#cfdbe3 1px,transparent 1px);background-size:24px 24px}
+h1,h2,h3,.px{font-family:'Silkscreen','Courier New',monospace;letter-spacing:.5px;margin:0}
+.card{background:var(--card);border:3px solid var(--ink);box-shadow:6px 6px 0 var(--teal);padding:16px}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:16px;padding:12px 18px}
+.top h1{font-size:28px}.top small{opacity:.8}.sp{flex:1}
+.pill{border:3px solid var(--ink);box-shadow:3px 3px 0 var(--teal);padding:6px 12px;font-weight:700;background:#fff}
+.dot{display:inline-block;width:12px;height:12px;background:#1fb35a;border:2px solid var(--ink);margin-right:8px}
+.banner{margin:0 16px 16px;padding:8px 14px;border:3px solid var(--ink);background:#fff;font-weight:700}
+.layout{display:grid;grid-template-columns:210px 1fr 300px;gap:20px;margin:0 16px 16px}
+.rail{display:flex;flex-direction:column;gap:14px}
+.tab{all:unset;cursor:pointer;display:block;padding:14px 12px 14px 18px;background:#fff;font-family:'Silkscreen',monospace;text-transform:uppercase;
+border:3px solid var(--ink);box-shadow:5px 5px 0 var(--teal);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.tab:hover{transform:translate(-1px,-1px)}
+.tab.on{background:var(--teal);color:#fff;border-left:12px solid var(--orange)}
+.btn{cursor:pointer;font-family:'Silkscreen',monospace;font-size:18px;text-transform:uppercase;color:#fff;background:var(--teal);border:3px solid var(--ink);box-shadow:5px 5px 0 var(--orange);padding:12px 22px}
+.btn:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--orange)}
+.panel{display:none}.panel.on{display:block}
+.scene{border:3px solid var(--ink);background:var(--night);display:block;width:100%;image-rendering:pixelated}
+.row{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.log{background:#fff;border:3px solid var(--ink);padding:10px;height:150px;overflow:auto;margin-top:14px;font-size:13px}
+.hd{background:var(--teal);color:#fff;padding:6px 10px;margin:-16px -16px 12px;font-family:'Silkscreen',monospace}
+.stat{display:flex;justify-content:space-between;border-bottom:2px dashed #9fb3bf;padding:6px 0}
+.ok{background:#1fb35a;color:#fff;padding:0 8px;border:2px solid var(--ink)}.bad{background:var(--amber);padding:0 8px;border:2px solid var(--ink)}
+.tickets{margin:0 16px 16px;display:flex;gap:14px;overflow-x:auto;align-items:stretch}
+.ticket{min-width:260px;padding:10px 14px;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);clip-path:polygon(0 8px,8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px))}
+.ticket b.sev{padding:2px 8px;color:#fff;margin-right:8px;font-family:'Silkscreen',monospace}
+.HIGH{background:#fdd}.HIGH b.sev{background:var(--red)}.MEDIUM{background:#ffe9c4}.MEDIUM b.sev{background:var(--orange)}.LOW{background:#d6f1f0}.LOW b.sev{background:var(--teal)}
+input,select,textarea{font-family:inherit;font-size:14px;padding:8px;border:3px solid var(--ink);background:#fff;color:var(--ink)}
+.grid{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:2px solid #c3d1da;padding:6px;text-align:left;vertical-align:top}
+.chat{height:340px;overflow:auto;background:#fff;border:3px solid var(--ink);padding:10px}
+.me{background:#d6f1f0;border:2px solid var(--ink);padding:6px 10px;margin:8px 0 8px 40px}
+.bot{background:#fff;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--teal);padding:6px 10px;margin:8px 40px 8px 0;white-space:pre-wrap}
+.foot{margin:0 16px 24px;display:flex;align-items:center;gap:12px;font-size:12px}
+.path{flex:1;border-top:3px dashed var(--orange);position:relative}.path:after{content:"▲";position:absolute;right:30%;top:-14px;color:var(--orange)}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.rail{flex-direction:row;flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<div class="card top">
+  <svg width="44" height="44" viewBox="0 0 11 11" shape-rendering="crispEdges"><rect width="11" height="11" fill="none"/><rect x="0" y="2" width="3" height="1" fill="#0F5C63"/><rect x="8" y="2" width="3" height="1" fill="#0F5C63"/><rect x="3" y="3" width="5" height="3" fill="#14213D"/><rect x="4" y="4" width="3" height="1" fill="#FF7A1A"/><rect x="2" y="3" width="1" height="1" fill="#14213D"/><rect x="8" y="3" width="1" height="1" fill="#14213D"/><rect x="4" y="6" width="3" height="1" fill="#14213D"/></svg>
+  <div><h1>DRONE WATCH</h1><small>DRONE SECURITY ANALYST AGENT</small></div>
+  <span class="sp"></span>
+  <span class="pill"><span class="dot"></span>DOCK: ONLINE</span>
+  <span class="pill" id="mode">AGENT: ...</span>
+</div>
+<div class="banner">ⓘ FRAME DESCRIPTIONS ARE SIMULATED.</div>
+
+<div class="layout">
+  <nav class="rail">
+    <button class="tab on" data-p="overview">Overview</button>
+    <button class="tab" data-p="search">Search</button>
+    <button class="tab" data-p="ask">Ask the analyst</button>
+    <button class="tab" data-p="inject">Inject a frame</button>
+  </nav>
+
+  <main class="card">
+    <section id="overview" class="panel on">
+      <svg class="scene" viewBox="0 0 320 120" shape-rendering="crispEdges" role="img" aria-label="Pixel drone on its dock at night">
+        <image href="/assets/dock_scene.png" width="320" height="120" preserveAspectRatio="xMidYMid slice"/>
+        <g id="fallback"><rect width="320" height="120" fill="#0E1730"/><circle cx="40" cy="22" r="9" fill="#F2D675"/><circle cx="34" cy="20" r="8" fill="#0E1730"/>
+        <g fill="#fff"><rect x="90" y="14" width="2" height="2"/><rect x="150" y="26" width="2" height="2"/><rect x="230" y="12" width="2" height="2"/><rect x="280" y="30" width="2" height="2"/></g>
+        <rect y="95" width="320" height="25" fill="#2b3552"/><rect x="95" y="72" width="90" height="26" fill="#7d86a3" stroke="#14213D" stroke-width="2"/>
+        <rect x="108" y="82" width="64" height="8" fill="#14213D"/><rect x="136" y="83" width="8" height="6" fill="#FF7A1A"/>
+        <rect x="120" y="52" width="40" height="14" fill="#E8EEF2" stroke="#14213D" stroke-width="2"/><rect x="96" y="48" width="24" height="4" fill="#0F5C63"/><rect x="160" y="48" width="24" height="4" fill="#0F5C63"/><rect x="134" y="56" width="12" height="6" fill="#14213D"/>
+        <rect x="215" y="64" width="50" height="34" fill="#4b5878" stroke="#14213D" stroke-width="2"/><rect x="224" y="72" width="22" height="14" fill="#FFB547"/>
+        <rect x="236" y="48" width="4" height="16" fill="#8a93aa"/><circle cx="238" cy="45" r="5" fill="#D9381E"/>
+        <rect x="270" y="70" width="3" height="28" fill="#8a93aa"/><rect x="266" y="66" width="11" height="5" fill="#FFB547"/>
+        <rect x="55" y="70" width="3" height="28" fill="#8a93aa"/><rect x="51" y="66" width="11" height="5" fill="#FFB547"/></g>
+      </svg>
+      <div class="row">
+        <button class="btn" id="run">▶ Run the day</button>
+        <div><b class="px">DAY SUMMARY</b><div id="summary">Press the button to process the day.</div></div>
+      </div>
+      <div class="log" id="log">&gt; ready.</div>
+    </section>
+
+    <section id="search" class="panel">
+      <h2>Search the index</h2>
+      <p>Exact filters use SQLite. The meaning box uses ChromaDB.</p>
+      <div class="grid">
+        <input id="s_start" placeholder="from HH:MM" size="10"><input id="s_end" placeholder="before HH:MM" size="12" title="End time is exclusive">
+        <input id="s_obj" placeholder="object (truck, person)" size="20"><input id="s_loc" placeholder="location" size="16">
+        <button class="btn" id="s_go" style="font-size:14px">Filter</button>
+      </div>
+      <div class="grid"><input id="s_q" placeholder="meaning: suspicious person" size="34"><button class="btn" id="s_sem" style="font-size:14px">Search by meaning</button></div>
+      <table id="s_out"></table>
+    </section>
+
+    <section id="ask" class="panel">
+      <h2>Ask the analyst</h2>
+      <div class="chat" id="chat"><div class="bot">Ask about vehicles, alerts or the night. Try: What vehicles came today?</div></div>
+      <div class="grid" style="margin-top:12px"><input id="q" placeholder="Type a question" style="flex:1"><button class="btn" id="send" style="font-size:14px">Send</button></div>
+    </section>
+
+    <section id="inject" class="panel">
+      <h2>Inject a frame</h2>
+      <p>Run one new frame through the alert rules, with the real day as history. Nothing is saved.</p>
+      <div class="grid">
+        <input id="i_time" value="00:20" size="7">
+        <select id="i_loc"><option>Main Gate</option><option>Garage</option><option>Front Yard</option><option>Back Perimeter</option><option>Parking Area</option><option>Warehouse</option></select>
+      </div>
+      <textarea id="i_desc" rows="3" style="width:100%">A person is standing near the Main Gate.</textarea>
+      <div class="row"><button class="btn" id="i_go">Send frame</button></div>
+      <div id="i_out" style="margin-top:14px"></div>
+    </section>
+  </main>
+
+  <aside class="card">
+    <div class="hd">DRONE STATUS</div>
+    <div class="stat"><span>Frames processed</span><b id="st_frames">-</b></div>
+    <div class="stat"><span>Alerts today</span><b id="st_alerts">-</b></div>
+    <div class="stat"><span>Last frame</span><b id="st_last">-</b></div>
+    <div class="hd" style="margin-top:18px">SYSTEM HEALTH</div>
+    <div class="stat"><span>SQLite index</span><span id="h_sql" class="ok">...</span></div>
+    <div class="stat"><span>ChromaDB index</span><span id="h_chroma" class="ok">...</span></div>
+    <div class="stat"><span>Agent</span><span id="h_agent" class="ok">...</span></div>
+  </aside>
+</div>
+
+<div class="card tickets" id="tickets"><b class="px" style="align-self:center">ALERT TICKETS</b></div>
+<div class="foot"><b class="px">DRONE WATCH</b><span>DRONE SECURITY ANALYST AGENT</span><span class="path"></span></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api=(u,o)=>fetch(u,o).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+let session="";
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab,.panel').forEach(e=>e.classList.remove('on'));
+  t.classList.add('on');$(t.dataset.p).classList.add('on')});
+// hide the fallback drawing when the cropped image exists
+const img=new Image();img.onload=()=>$('fallback').style.display='none';img.src='/assets/dock_scene.png';
+
+function tickets(alerts){
+  const box=$('tickets');box.innerHTML='<b class="px" style="align-self:center">ALERT TICKETS</b>';
+  const o={HIGH:0,MEDIUM:1,LOW:2};
+  [...alerts].sort((a,b)=>o[a.severity]-o[b.severity]||a.time.localeCompare(b.time)).forEach(a=>{
+    const d=document.createElement('div');d.className='ticket '+a.severity;
+    d.innerHTML=`<b class="sev">${a.severity}</b>${esc(a.time)} <small>${esc(a.rule)}</small><div>${esc(a.message)}</div>`;box.appendChild(d)})}
+
+async function status(){
+  try{const s=await api('/api/state');
+    $('st_frames').textContent=s.frames;
+    $('st_alerts').textContent=`${s.alerts.HIGH}H ${s.alerts.MEDIUM}M ${s.alerts.LOW}L`;
+    $('st_last').textContent=s.last?`${s.last.time} ${s.last.location}`:'-';
+    $('h_sql').textContent=s.sqlite_rows+' rows';$('h_chroma').textContent=s.chroma_rows+' rows';
+    $('h_chroma').className=s.chroma_rows===s.frames?'ok':'bad';
+    $('h_agent').textContent=s.agent;$('h_agent').className=s.agent==='online'?'ok':'bad';
+    $('mode').textContent='AGENT: '+s.agent.toUpperCase();
+    $('summary').textContent=s.summary;
+    const d=await api('/api/day');tickets(d.alerts);
+  }catch(e){$('summary').textContent='Could not reach the server.'}}
+
+$('run').onclick=async()=>{
+  const log=$('log');log.innerHTML='';$('run').disabled=true;
+  const d=await api('/api/day');$('summary').textContent=d.summary;tickets(d.alerts);
+  const alertsAt={};d.alerts.forEach(a=>(alertsAt[a.time]=alertsAt[a.time]||[]).push(a));
+  for(const l of d.log){
+    log.insertAdjacentHTML('beforeend',`<div>&gt; ${esc(l.text)}</div>`);
+    (alertsAt[l.time]||[]).forEach(a=>log.insertAdjacentHTML('beforeend',`<div style="color:#D9381E"><b>ALERT [${a.severity}] ${esc(a.rule)}:</b> ${esc(a.message)}</div>`));
+    log.scrollTop=log.scrollHeight;await new Promise(r=>setTimeout(r,60));}
+  $('run').disabled=false};
+
+function rows(r){$('s_out').innerHTML=r.rows.length?r.rows.map(x=>`<tr><td>${esc(x.time)}</td><td>${esc(x.location)}</td><td>${esc(x.text)}</td>${x.night===undefined?'':`<td><b class="px" style="background:${x.night?'#14213D':'#F2A900'};color:${x.night?'#fff':'#14213D'};padding:2px 6px">${x.night?'NIGHT':'DAY'}</b> ${x.score}</td>`}</tr>`).join(''):'<tr><td>No matching records.</td></tr>'}
+$('s_go').onclick=async()=>{const p=new URLSearchParams({start:$('s_start').value,end:$('s_end').value,obj:$('s_obj').value,loc:$('s_loc').value});rows(await api('/api/search?'+p))};
+$('s_sem').onclick=async()=>{$('s_out').innerHTML='<tr><td>Searching...</td></tr>';rows(await api('/api/search?q='+encodeURIComponent($('s_q').value))) };
+
+async function send(){
+  const q=$('q').value.trim();if(!q)return;$('q').value='';
+  const chat=$('chat');chat.insertAdjacentHTML('beforeend',`<div class="me">${esc(q)}</div>`);
+  const wait=document.createElement('div');wait.className='bot';wait.textContent='thinking...';chat.appendChild(wait);chat.scrollTop=chat.scrollHeight;
+  try{const r=await api('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,session})});
+    session=r.session;wait.textContent=r.answer;$('mode').textContent='AGENT: '+r.mode.toUpperCase()}
+  catch(e){wait.textContent='Something went wrong. Please try again.'}
+  chat.scrollTop=chat.scrollHeight}
+$('send').onclick=send;$('q').onkeydown=e=>{if(e.key==='Enter')send()};
+
+$('i_go').onclick=async()=>{
+  try{const r=await api('/api/inject',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({time:$('i_time').value,location:$('i_loc').value,description:$('i_desc').value})});
+    $('i_out').innerHTML=`<div class="bot">${esc(r.log)}</div>`+(r.alert?`<div class="ticket ${r.alert.severity}" style="margin-top:12px"><b class="sev">${r.alert.severity}</b>${esc(r.alert.time)} <small>${esc(r.alert.rule)}</small><div>${esc(r.alert.message)}</div></div>`:'<div class="bot" style="margin-top:12px">No alert raised.</div>')}
+  catch(e){$('i_out').innerHTML='<div class="bot">Use a time like 00:20 and add a description.</div>'}};
+status();
+</script>
+</body>
+</html>python -m compileall -q src tests server.py

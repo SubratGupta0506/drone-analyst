@@ -195,6 +195,8 @@ class AlertEngine:
 
         # --- R-E: Repeat vehicle (LOW) ---
         for v in (o for o in objects if o.type != "person"):
+            if not v.color and not v.make:
+                continue 
             key = vehicle_key(v)
             self._add_vehicle_sighting(key, now)
             sightings = self._vehicle_sightings[key]

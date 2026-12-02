@@ -548,3 +548,22 @@ def test_loitering_at_warehouse_fires_but_not_at_garage(alert_engine):
 
     assert "R-B" in run("Warehouse")
     assert "R-B" not in run("Garage")
+    
+    
+def test_unidentified_vehicles_do_not_trigger_repeat_visitor():
+    """R-E: two trucks with no color or make are not claimed as the same vehicle"""
+    from alerts import AlertEngine
+    from models import Frame
+    from pipeline import extract_objects
+
+    engine = AlertEngine()
+    rules = []
+    for i, (t, loc) in enumerate([("12:45", "Warehouse"), ("15:55", "Garage")]):
+        h, m = map(int, t.split(":"))
+        d = f"A truck drives past the {loc}."
+        a = engine.process(Frame(frame_id=i + 1, time=t, minutes=h * 60 + m, location=loc,
+                                 altitude_m=20.0, x=1.0, y=1.0, description=d),
+                           extract_objects(d))
+        if a:
+            rules.append(a.rule)
+    assert "R-E" not in rules

@@ -252,3 +252,19 @@ def test_live_agent_answers_with_groq():
     answer = agent.ask("What vehicles came today?")
     assert not answer.startswith("(offline mode)")
     assert "truck" in answer.lower() or "f150" in answer.lower()
+    
+    
+@needs_db
+def test_tool_search_by_time_wraps_midnight():
+    """search_by_time('21:00','05:00') covers both sides of midnight and nothing else"""
+    times = [l[:5] for l in tools.search_by_time("21:00", "05:00").splitlines()]
+    assert "21:00" in times and "23:15" in times and "00:01" in times and "04:40" in times
+    assert "19:15" not in times and "12:00" not in times and "05:00" not in times
+
+
+@needs_db
+def test_summary_names_the_high_alerts_in_one_sentence():
+    """summarize_day is one sentence and mentions the HIGH alert count and Main Gate"""
+    s = tools.summarize_day()
+    assert "\n" not in s and s.endswith(".") and s.count(".") == 1
+    assert "HIGH" in s and "Main Gate" in s
