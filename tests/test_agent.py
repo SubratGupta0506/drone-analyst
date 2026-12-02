@@ -100,6 +100,13 @@ def test_t18_summarize_day_is_one_sentence():
     s = tools.summarize_day()
     assert "\n" not in s
     assert s.endswith(".") and s.count(".") == 1
+    
+@needs_db
+def test_tool_search_by_time_wraps_midnight():
+    """search_by_time('21:00','05:00') covers both sides of midnight and nothing else"""
+    times = [l[:5] for l in tools.search_by_time("21:00", "05:00").splitlines()]
+    assert "21:00" in times and "23:15" in times and "00:01" in times and "04:40" in times
+    assert "19:15" not in times and "12:00" not in times and "05:00" not in times
 
 
 # ---------------------------------------------------------------- agent with fake LLM

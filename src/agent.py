@@ -11,6 +11,7 @@ Offline mode:
 """
 
 import os
+from alerts import CONFIG
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -243,6 +244,9 @@ class DroneAgent:
                 "You are a Drone Security Analyst. "
                 "Answer questions using the available tools. "
                 "Drone data is simulated. "
+                f"In this system night means {CONFIG['night_start']} to "
+                f"{CONFIG['night_end']}; never use another window, and for "
+                "night searches call search_by_time with those two times. "
                 "For questions about vehicles, sightings, alerts, "
                 "or events, retrieve the actual records before answering. "
                 "Never invent counts, events, timestamps, or locations. "

@@ -71,7 +71,10 @@ def search_by_time(start: str, end: str) -> str:
         db_path = base / "data" / "drone.db"
         db = FrameDB(str(db_path))
 
-        rows = db.by_time(start, end)
+        if start > end:   # window crosses midnight, e.g. 21:00 to 05:00
+            rows = db.by_time(start, "99:99") + db.by_time("00:00", end)
+        else:
+            rows = db.by_time(start, end)
 
         db.close()
 
