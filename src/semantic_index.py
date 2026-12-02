@@ -38,7 +38,7 @@ class SemanticIndex:
             metadata={"hnsw:space": "cosine"}
         )
         # Sentence transformer model
-        self.model = SentenceTransformer("all-MiniLM-L6-v2")
+        self.model = SentenceTransformer("all-MiniLM-L6-v2", device="cpu")
 
     def build_text(self, frame: Frame, objects: List[DetectedObject]) -> str:
         """

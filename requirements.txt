@@ -6,3 +6,5 @@ chromadb
 sentence-transformers
 pytest
 python-dotenv
+fastapi
+uvicorn[standard]
