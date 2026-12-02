@@ -14,7 +14,7 @@ A prototype of an AI security analyst for a docked drone that watches a fixed pr
 
 > **Report (PDF):** https://drive.google.com/drive/folders/15JExebyGWrMXJKoqRhCjjDp5yg6-sO1G?usp=sharing
  
-**Important:** frame descriptions in this prototype are **simulated text**, not output from a vision model. The assignment allows this. The system reasons over those descriptions, and a real vision model could replace the text source without changing anything after it (see [Future work](#future-work)).
+**Important:** Frame descriptions in this prototype are **simulated text**, not output from a vision model. The assignment allows this. The system reasons over those descriptions, and a real vision model could replace the text source without changing the downstream pipeline. I also built a separate experimental [Drone Video Lab](https://github.com/SubratGupta0506/drone-video-lab) using OpenCV and BLIP to generate captions from real video frames. It is not yet integrated into Drone Watch; see [Future work](#future-work).
  
 ---
  
@@ -245,7 +245,7 @@ A line-by-line log of each AI session is in [`docs/Project-Documentation/NOTES.m
 - The agent's answer wording is not validated in tests, because the LLM is mocked.
 ## Future work
  
-- Run a real vision-language model (BLIP) on frames extracted with OpenCV and feed its captions into this same pipeline
+- - **Real-video prototype (experimental):** I tried a separate [Drone Video Lab](https://github.com/SubratGupta0506/drone-video-lab) prototype using OpenCV and BLIP to generate captions from video frames, then tested simple alert rules on those captions. It is currently a standalone project; integrating it into Drone Watch is planned future work.
 - Batch the embedding step (indexing 500 frames took about 28 seconds)
 - Object tracking and re-identification across frames
 - Video-level summarization instead of a day summary built from counts
