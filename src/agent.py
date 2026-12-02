@@ -198,6 +198,10 @@ class DroneAgent:
     def __init__(self, offline: bool = False):
         self.offline = offline
         self.ctx = ContextMemory()
+        try:
+            self.ctx.build_from_db()   # day facts, alerts, vehicle sightings
+        except Exception as exc:
+            print(f"Could not load day context: {exc}")
         self.llm = None
         self.chat_model = None
 
