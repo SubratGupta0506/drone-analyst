@@ -49,7 +49,7 @@ flowchart LR
   I --> J[Answers, recommendations, daily summary]
 ```
  
-More diagrams (frame flow, alert rule flow, data model) are in [`docs/architecture.md`](docs/architecture.md).
+More diagrams (frame flow, alert rule flow, data model) are in [`docs/Project-Documentation/architecture.md`](docs/Project-Documentation/architecture.md).
  
 ### Alert rules
  
@@ -217,7 +217,7 @@ The test suite is in `tests/`. Fast run: **59 passed, 1 skipped** (a live Groq t
 - The LLM is replaced by a fake model in agent tests, so the suite runs offline
 - No test touches the real `data/drone.db`
 - Scale test: 5,000 frames ingested in under a second and queried in milliseconds (measured numbers in `docs/testing.md`)
-See [`docs/testing.md`](docs/testing.md) for the test table, dynamic-input scenarios, bugs found, and limitations.
+See [`docs/Testing/testing.md`](docs/Testing/testing.md) for the test table, dynamic-input scenarios, bugs found, and limitations.
  
 ---
  
@@ -230,7 +230,7 @@ See [`docs/testing.md`](docs/testing.md) for the test table, dynamic-input scena
 | Gemini | Generating `sample_data.json`, independent architecture critique | _fill in: edits to the data_ |
 | ChatGPT | Independent architecture critique, debugging a path error | _fill in_ |
  
-A line-by-line log of each AI session is in [`NOTES.md`](NOTES.md). AI-generated code was run, checked and corrected by me. Examples of what testing caught: an off-by-one in the alert dedupe window, a database key that crashed on two same-type objects in one frame, stale alerts left in the database after a rule change, and a returning-person rule that paired visits from different nights. The returning-person rule (R-F) in its current form is my own design choice.
+A line-by-line log of each AI session is in [`docs/Project-Documentation/NOTES.md`](docs/Project-Documentation/NOTES.md). AI-generated code was run, checked and corrected by me. Examples of what testing caught: an off-by-one in the alert dedupe window, a database key that crashed on two same-type objects in one frame, stale alerts left in the database after a rule change, and a returning-person rule that paired visits from different nights. The returning-person rule (R-F) in its current form is my own design choice.
  
 ---
  
