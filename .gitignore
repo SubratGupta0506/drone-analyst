@@ -3,11 +3,11 @@ venv/
 __pycache__/
 *.pyc
 .pytest_cache/
-chroma_db/
 *.db
+*.db-wal
+*.db-shm
+chroma/
+chroma_*/
 data/videos/
 data/frames/
-data/chroma_plain/
-data/chroma_tagged/
-data/chroma/
-data/demo.db
+paste_for_claude.txt
