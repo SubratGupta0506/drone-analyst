@@ -11,6 +11,7 @@ from pathlib import Path
 from database import FrameDB
 from semantic_index import SemanticIndex
 from context import build_vehicle_name
+import re
 
 
 def search_by_object(obj: str) -> str:
@@ -67,6 +68,9 @@ def search_by_time(start: str, end: str) -> str:
         Multi-line string of matching frames in time order, or "No matching records." if none.
     """
     try:
+        valid = r"([01]\d|2[0-3]):[0-5]\d"
+        if not (re.fullmatch(valid, start) and re.fullmatch(valid, end)):
+            return "No matching records."
         base = Path(__file__).resolve().parent.parent
         db_path = base / "data" / "drone.db"
         db = FrameDB(str(db_path))
