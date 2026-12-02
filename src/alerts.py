@@ -1,21 +1,28 @@
-import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from models import Frame, DetectedObject, Alert
 from pipeline import load_frames, extract_objects
 
 
-# --- Configuration ---
+# --- Configuration (all thresholds live here) ---
 CONFIG = {
-    "night_start": "21:00",
-    "night_end": "05:00",
-    "loiter_min_frames": 3,
-    "loiter_window_minutes": 15,
-    "dedupe_minutes": 10,
+    "night_start": "21:00",          # start inclusive
+    "night_end": "05:00",            # end exclusive
+    "loiter_min_frames": 3,          # person frames needed for loitering
+    "loiter_window_minutes": 15,     # ... within this many minutes
+    "dedupe_minutes": 10,            # same rule + location muted for this long
     "restricted_locations": ["Main Gate", "Back Perimeter", "Warehouse"],
-    "return_gap_minutes": 30,
+    "return_gap_minutes": 30,        # absence this long means a NEW visit (R-F)
 }
+
+SEVERITY_ORDER = {"HIGH": 3, "MEDIUM": 2, "LOW": 1}
+
+# Tie-break when several rules have the same severity (lower number wins)
+RULE_PRIORITY = {"R-F": 0, "R-A": 1, "R-D": 2, "R-B": 3, "R-C": 4, "R-E": 5}
+
+MINUTES_PER_DAY = 1440
 
 
 def time_to_minutes(t: str) -> int:
@@ -24,131 +31,116 @@ def time_to_minutes(t: str) -> int:
     return h * 60 + m
 
 
+def minutes_to_time(m: int) -> str:
+    """Convert minutes since midnight to HH:MM."""
+    return f"{m // 60:02d}:{m % 60:02d}"
+
+
 def is_night(time_str: str, night_start: str, night_end: str) -> bool:
-    """Check if time falls in night window (handles midnight crossover)."""
+    """True if the time is in the night window (start inclusive, end exclusive).
+    Handles windows that cross midnight, such as 21:00 to 05:00."""
     t = time_to_minutes(time_str)
     start = time_to_minutes(night_start)
     end = time_to_minutes(night_end)
     if start <= end:
         return start <= t < end
-    # crosses midnight: 21:00-23:59 OR 00:00-05:00
     return t >= start or t < end
 
 
 def vehicle_key(obj: DetectedObject) -> str:
-    """Unique key for a vehicle: color + make, or color + type."""
+    """Key for a vehicle: color + make, or color + type."""
     if obj.make:
         return f"{obj.color} {obj.make}" if obj.color else obj.make
     return f"{obj.color} {obj.type}" if obj.color else obj.type
 
 
 def night_session_key(time_str: str, night_start: str = "21:00") -> int:
-    """
-    Compute night session key based on time.
-    21:00-23:59 belongs to that day's night (returns day number from start).
-    00:00-04:59 belongs to the previous day's night (returns day number - 1).
-    Returns an integer that uniquely identifies each night session.
-    """
-    t = time_to_minutes(time_str)
-    start = time_to_minutes(night_start)  # 21:00 = 1260
-    if start <= t:  # 21:00-23:59: belongs to current day
-        return t // 1440  # Day number from midnight
-    else:  # 00:00-04:59: belongs to previous day
-        return (t // 1440) - 1  # Previous day number
+    """Night-session id: 21:00-23:59 is session 0, 00:00-20:59 is session -1.
+    NOT used by R-F in this version (R-F counts night-hour visits per day, by design).
+    Kept for a future multi-day version that would need real dates."""
+    return 0 if time_to_minutes(time_str) >= time_to_minutes(night_start) else -1
 
 
 @dataclass
 class AlertEngine:
     """
-    Rule engine that processes frames in time order and raises alerts.
-    Keeps sliding-window state for loitering and vehicle sightings.
+    Rule engine. Call process() once per frame, in time order.
+    Keeps its own state: sliding windows for loitering, vehicle sightings,
+    visit tracking for R-F, and the last time each rule fired.
+    No LLM is involved: every alert comes from these rules.
     """
     config: Dict = field(default_factory=lambda: CONFIG)
 
     # State
-    _person_sightings: Dict[str, List[int]] = field(default_factory=dict)  # location -> list of minutes
-    _vehicle_sightings: Dict[str, List[int]] = field(default_factory=dict)  # vehicle_key -> list of minutes
-    _last_alert: Dict[Tuple[str, str], int] = field(default_factory=dict)   # (rule, location) -> last alert time (minutes)
-    _person_visits: Dict[str, List[int]] = field(default_factory=dict)      # location -> list of visit start times (night only, Main Gate)
+    _person_sightings: Dict[str, List[int]] = field(default_factory=dict)   # location -> minutes (loiter window)
+    _vehicle_sightings: Dict[str, List[int]] = field(default_factory=dict)  # vehicle_key -> minutes
+    _last_alert: Dict[Tuple[str, str], int] = field(default_factory=dict)   # (rule, location) -> minutes
+    _person_visits: Dict[str, List[int]] = field(default_factory=dict)      # location -> visit start minutes (night, R-F)
+    _person_last_seen: Dict[str, int] = field(default_factory=dict)         # location -> last night sighting (R-F)
+
+    # ------------------------------------------------------------------ helpers
 
     def _dedupe(self, rule: str, location: str, now: int) -> bool:
-        """Return True if this rule+location was alerted within dedupe window."""
+        """True if this rule+location already fired within the dedupe window
+        (muted when elapsed <= dedupe_minutes). Otherwise records it and returns False."""
         key = (rule, location)
         last = self._last_alert.get(key, -9999)
-        if now - last <= self.config["dedupe_minutes"]:  # <=: same rule+location muted when elapsed <= 10 min
+        if now - last <= self.config["dedupe_minutes"]:
             return True
         self._last_alert[key] = now
         return False
 
     def _add_person_sighting(self, location: str, now: int) -> None:
-        """Record a person sighting at location, prune old entries."""
+        """Record a person sighting and prune entries outside the loiter window."""
         window = self.config["loiter_window_minutes"]
         lst = self._person_sightings.setdefault(location, [])
         lst.append(now)
-        # prune
         self._person_sightings[location] = [t for t in lst if now - t <= window]
 
     def _add_vehicle_sighting(self, key: str, now: int) -> None:
-        """Record a vehicle sighting."""
         self._vehicle_sightings.setdefault(key, []).append(now)
 
     def _loiter_count(self, location: str, now: int) -> int:
-        """Count person sightings at location within window."""
+        """Person sightings at this location inside the loiter window."""
         window = self.config["loiter_window_minutes"]
         return sum(1 for t in self._person_sightings.get(location, []) if now - t <= window)
 
+    # ------------------------------------------------------------------ rules
+
     def process(self, frame: Frame, objects: List[DetectedObject]) -> Optional[Alert]:
-        """
-        Evaluate all rules for this frame. Return highest-severity alert, or None.
-        """
+        """Evaluate every rule for this frame. Return the single highest-severity
+        alert (ties broken by RULE_PRIORITY), or None."""
         now = frame.minutes
         is_night_time = is_night(frame.time, self.config["night_start"], self.config["night_end"])
         desc_lower = frame.description.lower()
+        has_person = any(o.type == "person" for o in objects)
 
         candidates: List[Alert] = []
 
-        # --- R-F: Returning intruder at Main Gate at night (HIGH) ---
-        # Track visits by person at Main Gate during night hours
-        # A "visit" is a contiguous presence; new visit starts after gap >= return_gap_minutes
-        # Night sessions: 21:00-23:59 belongs to that day's night; 00:00-04:59 belongs to previous day's night
-        has_person = any(o.type == "person" for o in objects)
+        # --- R-F: Returning person at Main Gate, night hours (HIGH) ---
+        # Design choice: counts night-hour visits across the whole day, so a visit at
+        # 00:01 and another at 21:00 are two visits. A visit is continuous presence;
+        # a new visit starts after the person was absent for return_gap_minutes.
         if has_person and frame.location == "Main Gate" and is_night_time:
-            # Get night session key to track visits per night session
-            session_key = f"Main Gate_{night_session_key(frame.time, self.config['night_start'])}"
-            visits = self._person_visits.setdefault(session_key, [])
-            # If this is the first visit, or gap from last visit >= return_gap_minutes, it's a new visit
-            is_new_visit = not visits or (now - visits[-1] >= self.config["return_gap_minutes"])
+            visits = self._person_visits.setdefault(frame.location, [])
+            last_seen = self._person_last_seen.get(frame.location)
+            gap = (now - last_seen) % MINUTES_PER_DAY if last_seen is not None else None
+            is_new_visit = gap is None or gap >= self.config["return_gap_minutes"]
+            self._person_last_seen[frame.location] = now
+
             if is_new_visit:
                 visits.append(now)
-            # Check if we have 2+ night visits in this session
-            if len(visits) >= 2:
-                if not self._dedupe("R-F", frame.location, now):
-                    times_str = ", ".join(f"{t//60:02d}:{t%60:02d}" for t in visits)
+                if len(visits) >= 2 and not self._dedupe("R-F", frame.location, now):
+                    times_str = ", ".join(minutes_to_time(t) for t in visits)
                     candidates.append(Alert(
                         frame_id=frame.frame_id,
                         time=frame.time,
                         location=frame.location,
                         rule="R-F",
                         severity="HIGH",
-                        message=f"Returning intruder at Main Gate: {len(visits)} night visits ({times_str})."
+                        message=(f"Returning person at Main Gate: {len(visits)} "
+                                 f"night-hour visits today ({times_str})."),
                     ))
-            # Check if person returned from a DIFFERENT night session (cross-session return)
-            # This fires when it's the first visit in current session but there were visits before
-            elif is_new_visit:
-                for other_key, other_visits in self._person_visits.items():
-                    if other_key != session_key and other_visits:
-                        # Person was in a different night session before - this is a return
-                        if not self._dedupe("R-F", frame.location, now):
-                            time_str = f"{other_visits[0]//60:02d}:{other_visits[0]%60:02d}"
-                            candidates.append(Alert(
-                                frame_id=frame.frame_id,
-                                time=frame.time,
-                                location=frame.location,
-                                rule="R-F",
-                                severity="HIGH",
-                                message=f"Returning intruder at Main Gate from {time_str}: {len(visits)+len(other_visits)} total night visits."
-                            ))
-                        break
 
         # --- R-A: Person at Main Gate at night (HIGH) ---
         if has_person and frame.location == "Main Gate" and is_night_time:
@@ -159,7 +151,7 @@ class AlertEngine:
                     location=frame.location,
                     rule="R-A",
                     severity="HIGH",
-                    message=f"Person loitering at Main Gate, {frame.time}."
+                    message=f"Person loitering at Main Gate, {frame.time}.",
                 ))
 
         # --- R-D: Gate open at night (HIGH) ---
@@ -171,10 +163,10 @@ class AlertEngine:
                     location=frame.location,
                     rule="R-D",
                     severity="HIGH",
-                    message=f"Gate open at night at {frame.location}, {frame.time}."
+                    message=f"Gate open at night at {frame.location}, {frame.time}.",
                 ))
 
-        # --- R-B: Person loitering at restricted location (MEDIUM) ---
+        # --- R-B: Person loitering at a restricted location (MEDIUM) ---
         if has_person and frame.location in self.config["restricted_locations"]:
             self._add_person_sighting(frame.location, now)
             count = self._loiter_count(frame.location, now)
@@ -186,7 +178,7 @@ class AlertEngine:
                         location=frame.location,
                         rule="R-B",
                         severity="MEDIUM",
-                        message=f"Person loitering at {frame.location}, {frame.time}."
+                        message=f"Person loitering at {frame.location}, {frame.time}.",
                     ))
 
         # --- R-C: Unknown vehicle at night (MEDIUM) ---
@@ -198,39 +190,38 @@ class AlertEngine:
                     location=frame.location,
                     rule="R-C",
                     severity="MEDIUM",
-                    message=f"Unknown vehicle at night at {frame.location}, {frame.time}."
+                    message=f"Unknown vehicle at night at {frame.location}, {frame.time}.",
                 ))
 
         # --- R-E: Repeat vehicle (LOW) ---
-        vehicles = [o for o in objects if o.type != "person"]
-        for v in vehicles:
+        for v in (o for o in objects if o.type != "person"):
             key = vehicle_key(v)
             self._add_vehicle_sighting(key, now)
             sightings = self._vehicle_sightings[key]
             if len(sightings) >= 2:
                 if not self._dedupe("R-E", frame.location, now):
-                    times_str = ", ".join(f"{t//60:02d}:{t%60:02d}" for t in sightings)
+                    times_str = ", ".join(minutes_to_time(t) for t in sightings)
                     candidates.append(Alert(
                         frame_id=frame.frame_id,
                         time=frame.time,
                         location=frame.location,
                         rule="R-E",
                         severity="LOW",
-                        message=f"Repeat visitor: {key} seen {len(sightings)} times today ({times_str})."
+                        message=f"Repeat visitor: {key} seen {len(sightings)} times today ({times_str}).",
                     ))
 
         if not candidates:
             return None
 
-        # Return highest severity (HIGH > MEDIUM > LOW)
-        severity_order = {"HIGH": 3, "MEDIUM": 2, "LOW": 1}
-        candidates.sort(key=lambda a: severity_order[a.severity], reverse=True)
+        # One alert per frame: highest severity, ties broken by rule priority
+        candidates.sort(key=lambda a: (-SEVERITY_ORDER[a.severity], RULE_PRIORITY.get(a.rule, 99)))
         return candidates[0]
 
 
 # --- Demo ---
 if __name__ == "__main__":
-    frames = load_frames("data/sample_data.json")
+    data_path = Path(__file__).resolve().parent.parent / "data" / "sample_data.json"
+    frames = load_frames(str(data_path))
     engine = AlertEngine()
 
     print("=== Alerts ===\n")
