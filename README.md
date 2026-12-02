@@ -8,7 +8,7 @@ app_file: app.py
  
 A prototype of an AI security analyst for a docked drone that watches a fixed property every day. It reads simulated telemetry and frame descriptions, logs what it sees, raises rule-based alerts, indexes every frame so it can be searched later, and answers follow-up questions through an LLM agent.
  
-> **Live demo:** _paste your Hugging Face Space link here_
+> **Live demo:** https://subrat05-drone-watch.hf.space
 > **Demo videos:** _paste your Drive / YouTube folder link here_
 > **Report (PDF):** `docs/report.pdf`
  
@@ -116,6 +116,11 @@ python src/chat.py --offline    # no API, keyword router
 # Tests
 pytest -v -m "not slow"         # fast tests, about 30 seconds
 pytest -v -s -m slow            # embedding and scale tests, about 70 seconds
+
+# Web app (the Drone Watch interface), then open http://127.0.0.1:7860
+pip install fastapi "uvicorn[standard]"
+python app.py
+
 ```
  
 `main.py` rebuilds `data/drone.db` and the Chroma index at the start of every run, so results are repeatable.
