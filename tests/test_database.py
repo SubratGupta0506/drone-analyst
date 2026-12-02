@@ -1,310 +1,228 @@
 """Tests for database module: FrameDB class."""
+import sqlite3
+import time
+
 import pytest
 
-from models import Frame, DetectedObject, Alert
+from alerts import AlertEngine
 from database import FrameDB
+from models import Alert, DetectedObject, Frame
+from pipeline import extract_objects
 
 
-def test_t8_add_and_query_frame():
-    """T8: add_frame and get_frame work for single frame by ID"""
+def make_frame(fid, t="10:00", loc="Garage", desc="Test frame"):
+    h, m = map(int, t.split(":"))
+    return Frame(frame_id=fid, time=t, minutes=h * 60 + m, location=loc,
+                 altitude_m=20.0, x=1.0, y=1.0, description=desc)
+
+
+def test_t8_truck_stored_and_found_by_object():
+    """T8: a truck frame is stored and returned by by_object('truck')"""
     db = FrameDB(":memory:")
-
-    frame = Frame(
-        frame_id=1,
-        time="10:00",
-        minutes=600,
-        location="Garage",
-        altitude_m=21.6,
-        x=80.76,
-        y=33.58,
-        description="A Blue Ford F150 pickup truck is parked."
-    )
-    objects = [DetectedObject(type="truck", color="Blue", make="Ford F150")]
-
-    db.add_frame(frame, objects)
-    result = db.frame_count()
-
-    assert result == 1, f"Expected 1 frame, got {result}"
-
+    db.add_frame(make_frame(1, "12:00", "Garage", "A Blue Ford F150 is parked."),
+                 [DetectedObject(type="truck", color="Blue", make="Ford F150")])
+    assert db.frame_count() == 1
+    rows = db.by_object("truck")
+    assert [r["time"] for r in rows] == ["12:00"]
     db.close()
 
 
-def test_t9_add_multiple_frames():
-    """T9: add_frame adds frames in the order they come in from sample_frames fixture"""
+def test_t9_time_range_start_inclusive_end_exclusive():
+    """T9: by_time('00:00','01:00') includes 00:01 and 00:30, excludes 01:00"""
     db = FrameDB(":memory:")
-
-    frames = [
-        Frame(frame_id=1, time="10:00", minutes=600, location="Garage", altitude_m=20, x=1.0, y=1.0, description="Frame 1"),
-        Frame(frame_id=2, time="11:00", minutes=660, location="Main Gate", altitude_m=25, x=2.0, y=2.0, description="Frame 2"),
-        Frame(frame_id=3, time="12:00", minutes=720, location="Parking", altitude_m=30, x=3.0, y=3.0, description="Frame 3"),
-    ]
-
-    objects_per_frame = [
-        [DetectedObject(type="person")],
-        [DetectedObject(type="truck")],
-        [DetectedObject(type="car")],
-    ]
-
-    for frame, objs in zip(frames, objects_per_frame):
-        db.add_frame(frame, objs)
-
-    # Test they can be retrieved
-    count = db.frame_count()
-    assert count == 3, f"Expected 3 frames, got {count}"
-
+    db.add_frame(make_frame(1, "00:01"), [])
+    db.add_frame(make_frame(2, "01:00"), [])
+    db.add_frame(make_frame(3, "00:30"), [])
+    assert [r["time"] for r in db.by_time("00:00", "01:00")] == ["00:01", "00:30"]
     db.close()
 
 
-def test_t10_add_object_and_query():
-    """T10: add_object and get_objects_by_frame work for objects attached to frames"""
+def test_t10_location_and_object_queries_case_insensitive():
+    """T10: by_location and by_object ignore case and return the right rows"""
     db = FrameDB(":memory:")
-
-    # Add a frame with objects
-    frame = Frame(
-        frame_id=1,
-        time="10:00",
-        minutes=600,
-        location="Garage",
-        altitude_m=21.6,
-        x=80.76,
-        y=33.58,
-        description="A Blue Ford F150 pickup truck is parked in front of the Garage bay door."
-    )
-    objects = [DetectedObject(type="truck", color="Blue", make="Ford F150")]
-    db.add_frame(frame, objects)
-
-    # Query objects by frame
-    obj_results = db.by_object("truck")
-
-    assert len(obj_results) >= 1, f"Expected at least 1 result for truck, got {len(obj_results)}"
-
-    # Get objects by type
-    truck_objects = db.get_objects_by_type("truck")
-    assert len(truck_objects) >= 1, f"Expected at least 1 truck object, got {len(truck_objects)}"
-    assert truck_objects[0]["type"] == "truck"
-    assert truck_objects[0]["color"] == "Blue"
-    assert truck_objects[0]["make"] == "Ford F150"
-
+    db.add_frame(make_frame(1, "10:00", "Main Gate"), [DetectedObject(type="person")])
+    db.add_frame(make_frame(2, "11:00", "Garage"),
+                 [DetectedObject(type="truck", color="Blue", make="Ford F150")])
+    assert len(db.by_location("main gate")) == 1
+    assert len(db.by_location("GARAGE")) == 1
+    assert len(db.by_object("TRUCK")) == 1
+    details = db.get_objects_by_type("truck")
+    assert details[0]["color"] == "Blue" and details[0]["make"] == "Ford F150"
     db.close()
 
 
-def test_t13_empty_json_frame():
-    """T13: database handles empty frame data gracefully"""
+def test_t13_empty_database_queries_return_empty():
+    """T13: every query on an empty database returns [] or 0, no crash"""
     db = FrameDB(":memory:")
-
-    # Should not crash when there are no frames
-    # Test empty database operations
-
-    count = db.frame_count()
-    assert count == 0, f"Expected 0 frames, got {count}"
-
-    obj_count = db.object_count()
-    assert obj_count == 0, f"Expected 0 objects, got {obj_count}"
-
-    # Try to get frames by time range - should return empty
-    frames = db.by_time("10:00", "12:00")
-    assert frames == [], f"Expected empty list for empty DB, got {frames}"
-
+    assert db.frame_count() == 0 and db.object_count() == 0 and db.alert_count() == 0
+    assert db.by_time("00:00", "23:59") == []
+    assert db.by_object("truck") == []
+    assert db.by_location("Garage") == []
+    assert db.by_object_and_time("truck", "00:00", "23:59") == []
+    assert db.get_alerts() == []
+    assert db.get_objects_by_type("person") == []
     db.close()
 
 
-def test_t14_query_by_object_type():
-    """T14: get_objects_by_type returns all objects of that type"""
+def test_t14_frame_added_at_runtime_is_queryable_immediately():
+    """T14: a frame added at runtime is returned by by_time and by_location at once"""
     db = FrameDB(":memory:")
-
-    # Add frames with objects
-    frame1 = Frame(frame_id=1, time="10:00", minutes=600, location="A", altitude_m=10, x=1, y=1, description="Person at A")
-    frame2 = Frame(frame_id=2, time="11:00", minutes=660, location="B", altitude_m=10, x=1, y=1, description="Person at B")
-    frame3 = Frame(frame_id=3, time="12:00", minutes=720, location="C", altitude_m=10, x=1, y=1, description="Truck at C")
-
-    db.add_frame(frame1, [DetectedObject(type="person")])
-    db.add_frame(frame2, [DetectedObject(type="person")])
-    db.add_frame(frame3, [DetectedObject(type="truck")])
-
-    # Query by type
-    persons = db.get_objects_by_type("person")
-    trucks = db.get_objects_by_type("truck")
-
-    assert len(persons) == 2, f"Expected 2 persons, got {len(persons)}"
-    assert len(trucks) == 1, f"Expected 1 truck, got {len(trucks)}"
-
+    assert db.by_time("03:00", "04:00") == []
+    db.add_frame(make_frame(1, "03:30", "Back Perimeter", "A person near the fence."),
+                 [DetectedObject(type="person")])
+    assert [r["frame_id"] for r in db.by_time("03:00", "04:00")] == [1]
+    assert len(db.by_location("back perimeter")) == 1
     db.close()
 
 
-def test_t19_performance_scale():
-    """T19: database insert and query performance scales - 100 frames, 100 objs each"""
-    import time
-
+def test_by_object_unknown_type_returns_empty():
+    """by_object('helicopter') returns []"""
     db = FrameDB(":memory:")
-
-    start_time = time.time()
-
-    # Insert 100 frames, 100 objects each
-    for i in range(100):
-        frame = Frame(
-            frame_id=i,
-            time=f"{i % 24:02d}:00",
-            minutes=i * 60,
-            location=f"Location{i % 10}",
-            altitude_m=10.0 + i,
-            x=float(i),
-            y=float(i + 1),
-            description=f"Frame {i} description"
-        )
-
-        # Use DetectedObject without x/y kwargs (constructor only accepts type, color, make, activity)
-        objects = [DetectedObject(type="person") for _ in range(100)]
-        db.add_frame(frame, objects)
-
-    insert_time = time.time() - start_time
-
-    # Query all frames
-    query_start = time.time()
-    frames = db.by_time("00:00", "23:59")
-    query_time = time.time() - query_start
-
-    assert len(frames) == 100, f"Expected 100 frames, got {len(frames)}"
-
-    # Verify objects count
-    all_objects = db.get_objects_by_type("person")
-    assert len(all_objects) == 10000, f"Expected 10000 objects, got {len(all_objects)}"
-
+    db.add_frame(make_frame(1), [DetectedObject(type="truck")])
+    assert db.by_object("helicopter") == []
     db.close()
 
-    # Performance check - should complete in reasonable time (< 10 seconds for 10k objects)
-    assert insert_time < 10.0, f"Insert time {insert_time:.2f}s exceeds 10s threshold"
-    assert query_time < 1.0, f"Query time {query_time:.2f}s exceeds 1s threshold"
 
-
-def test_alert_crud():
-    """Alerts can be added and retrieved"""
+def test_same_type_objects_in_one_frame_keep_both_rows():
+    """Regression: two cars in one frame keep both rows; re-adding keeps the count"""
     db = FrameDB(":memory:")
+    frame = make_frame(1, "14:00", "Parking Area", "A white sedan and a silver car.")
+    objs = [DetectedObject(type="car", color="White"), DetectedObject(type="car", color="Silver")]
+    db.add_frame(frame, objs)
+    assert db.object_count() == 2
+    db.add_frame(frame, objs)
+    assert db.object_count() == 2
+    assert db.frame_count() == 1
+    assert len(db.by_object("car")) == 1          # the frame is returned once
+    assert len(db.get_objects_by_type("car")) == 2
+    db.close()
 
-    # Add a frame first
-    frame = Frame(
-        frame_id=1,
-        time="00:01",
-        minutes=1,
-        location="Main Gate",
-        altitude_m=31,
-        x=5.73,
-        y=47.98,
-        description="Person at Main Gate"
-    )
-    db.add_frame(frame, [DetectedObject(type="person")])
 
-    alert = Alert(
-        frame_id=1,
-        time="00:01",
-        location="Main Gate",
-        rule="R-A",
-        severity="HIGH",
-        message="Person loitering at Main Gate, 00:01."
-    )
+def test_old_objects_schema_is_migrated(tmp_path):
+    """Regression: a database with the old objects key is upgraded and accepts same-type objects"""
+    path = str(tmp_path / "old.db")
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE objects(frame_id INTEGER NOT NULL, type TEXT NOT NULL, "
+                "color TEXT, make TEXT, activity TEXT, PRIMARY KEY (frame_id, type))")
+    con.commit()
+    con.close()
 
+    db = FrameDB(path)
+    db.add_frame(make_frame(1), [DetectedObject(type="car"), DetectedObject(type="car")])
+    assert db.object_count() == 2
+    db.close()
+
+
+def test_add_alert_is_idempotent_on_frame_and_rule():
+    """add_alert twice with the same (frame_id, rule) leaves one row"""
+    db = FrameDB(":memory:")
+    db.add_frame(make_frame(1, "00:01", "Main Gate"), [DetectedObject(type="person")])
+    alert = Alert(frame_id=1, time="00:01", location="Main Gate", rule="R-A",
+                  severity="HIGH", message="Person loitering at Main Gate, 00:01.")
     db.add_alert(alert)
-    alerts = db.get_alerts()
-
-    assert len(alerts) == 1, f"Expected 1 alert, got {len(alerts)}"
-    assert alerts[0]["severity"] == "HIGH"
-    assert alerts[0]["rule"] == "R-A"
-
+    db.add_alert(alert)
+    assert len(db.get_alerts()) == 1
     db.close()
 
 
 def test_alert_filter_by_severity():
-    """Alerts can be filtered by severity"""
+    """get_alerts('HIGH') returns only HIGH rows"""
     db = FrameDB(":memory:")
-
-    # Add frames first
     for i in range(1, 4):
-        frame = Frame(
-            frame_id=i,
-            time=f"0{i}:00",
-            minutes=i * 60,
-            location="Main Gate",
-            altitude_m=31,
-            x=5.73,
-            y=47.98,
-            description=f"Frame {i}"
-        )
-        db.add_frame(frame, [DetectedObject(type="person")])
-
-    # Add multiple alerts
-    alerts = [
-        Alert(frame_id=1, time="00:01", location="Main Gate", rule="R-A", severity="HIGH", message="High alert"),
-        Alert(frame_id=2, time="00:02", location="Main Gate", rule="R-B", severity="MEDIUM", message="Medium alert"),
-        Alert(frame_id=3, time="00:03", location="Main Gate", rule="R-C", severity="HIGH", message="Another high"),
-    ]
-
-    for alert in alerts:
-        db.add_alert(alert)
-
-    high_alerts = db.get_alerts("HIGH")
-    medium_alerts = db.get_alerts("MEDIUM")
-
-    assert len(high_alerts) == 2, f"Expected 2 HIGH alerts, got {len(high_alerts)}"
-    assert len(medium_alerts) == 1, f"Expected 1 MEDIUM alert, got {len(medium_alerts)}"
-
+        db.add_frame(make_frame(i, f"0{i}:00", "Main Gate"), [DetectedObject(type="person")])
+    for fid, rule, sev in [(1, "R-A", "HIGH"), (2, "R-B", "MEDIUM"), (3, "R-D", "HIGH")]:
+        db.add_alert(Alert(frame_id=fid, time=f"0{fid}:00", location="Main Gate",
+                           rule=rule, severity=sev, message=f"{sev} alert"))
+    assert len(db.get_alerts("HIGH")) == 2
+    assert len(db.get_alerts("MEDIUM")) == 1
+    assert all(a["severity"] == "HIGH" for a in db.get_alerts("HIGH"))
     db.close()
 
 
-def test_frame_deduplication():
-    """Duplicate frame_ids are replaced (UPSERT behavior)"""
+def test_readding_frame_replaces_its_objects():
+    """Re-adding a frame_id replaces the old frame row and its objects"""
     db = FrameDB(":memory:")
-
-    # Add frame
-    frame1 = Frame(frame_id=1, time="10:00", minutes=600, location="A", altitude_m=10, x=1, y=1, description="First frame")
-    db.add_frame(frame1, [DetectedObject(type="person")])
-
-    # Add same frame_id again with different data - include objects list
-    frame2 = Frame(frame_id=1, time="11:00", minutes=660, location="B", altitude_m=20, x=2, y=2, description="Updated frame")
-    db.add_frame(frame2, [DetectedObject(type="truck")])
-
-    # Should have 1 frame
-    assert db.frame_count() == 1, "Should have 1 frame after duplicate"
-
-    # Objects should be replaced
-    objects = db.get_objects_by_type("person")
-    assert len(objects) == 0, "Person objects should be replaced"
-
-    trucks = db.get_objects_by_type("truck")
-    assert len(trucks) == 1, "Truck objects should exist"
-
-    db.close()
-
-
-def test_by_location():
-    """Frames can be queried by location"""
-    db = FrameDB(":memory:")
-
-    frame1 = Frame(frame_id=1, time="10:00", minutes=600, location="Main Gate", altitude_m=10, x=1, y=1, description="At gate")
-    frame2 = Frame(frame_id=2, time="11:00", minutes=660, location="Garage", altitude_m=10, x=1, y=1, description="At garage")
-
-    db.add_frame(frame1, [DetectedObject(type="person")])
-    db.add_frame(frame2, [DetectedObject(type="truck")])
-
-    gate_frames = db.by_location("Main Gate")
-    garage_frames = db.by_location("Garage")
-
-    assert len(gate_frames) == 1, f"Expected 1 Main Gate frame, got {len(gate_frames)}"
-    assert len(garage_frames) == 1, f"Expected 1 Garage frame, got {len(garage_frames)}"
-
+    db.add_frame(make_frame(1, "10:00", "A"), [DetectedObject(type="person")])
+    db.add_frame(make_frame(1, "11:00", "B"), [DetectedObject(type="truck")])
+    assert db.frame_count() == 1
+    assert db.get_objects_by_type("person") == []
+    assert len(db.get_objects_by_type("truck")) == 1
     db.close()
 
 
 def test_pending_index_count():
-    """pending_count returns number of frames with index_status='pending'"""
+    """pending_count drops to 0 after mark_indexed"""
     db = FrameDB(":memory:")
-
-    frame = Frame(frame_id=1, time="10:00", minutes=600, location="A", altitude_m=10, x=1, y=1, description="Test")
-    db.add_frame(frame, [DetectedObject(type="person")])
-
-    # Should be pending by default
-    assert db.pending_count() == 1, "New frames should be pending"
-
-    # Mark as indexed
+    db.add_frame(make_frame(1), [DetectedObject(type="person")])
+    assert db.pending_count() == 1
     db.mark_indexed(1)
-    assert db.pending_count() == 0, "Indexed frames should not count as pending"
+    assert db.pending_count() == 0
+    db.close()
 
+
+# ---------------------------------------------------------------- T19 scale test
+
+LOCATIONS = ["Main Gate", "Garage", "Front Yard", "Back Perimeter", "Parking Area", "Warehouse"]
+DESCRIPTIONS = [
+    "A person is standing near the Main Gate.",
+    "A Blue Ford F150 pickup truck is parked at the Garage.",
+    "A white van and a silver car are parked in the Parking Area.",
+    "The yard is quiet and empty.",
+    "A person is walking near the Warehouse.",
+    "An unknown white sedan is near the Back Perimeter.",
+]
+
+
+def synthetic_frames(n):
+    """Build n frames spread evenly over 24 hours, in time order."""
+    frames = []
+    for i in range(n):
+        minutes = i * 1440 // n
+        frames.append(Frame(
+            frame_id=i + 1,
+            time=f"{minutes // 60:02d}:{minutes % 60:02d}",
+            minutes=minutes,
+            location=LOCATIONS[i % len(LOCATIONS)],
+            altitude_m=15.0 + i % 25,
+            x=float(i % 100),
+            y=float((i * 7) % 100),
+            description=DESCRIPTIONS[i % len(DESCRIPTIONS)],
+        ))
+    return frames
+
+
+@pytest.mark.slow
+def test_t19_scale_5000_frames():
+    """T19: 5,000 frames ingest in under 60 s and by_time / by_object queries run in under 1 s"""
+    db = FrameDB(":memory:")
+    engine = AlertEngine()
+    frames = synthetic_frames(5000)
+
+    start = time.perf_counter()
+    alerts = 0
+    for fr in frames:
+        objs = extract_objects(fr.description)
+        db.add_frame(fr, objs)
+        alert = engine.process(fr, objs)
+        if alert:
+            db.add_alert(alert)
+            alerts += 1
+    ingest_s = time.perf_counter() - start
+
+    q1 = time.perf_counter()
+    by_time_rows = db.by_time("08:00", "09:00")
+    by_time_ms = (time.perf_counter() - q1) * 1000
+
+    q2 = time.perf_counter()
+    truck_rows = db.by_object("truck")
+    by_object_ms = (time.perf_counter() - q2) * 1000
+
+    print(f"\nT19 frames={len(frames)} alerts={alerts} ingest_s={ingest_s:.2f} "
+          f"by_time_ms={by_time_ms:.1f} by_object_ms={by_object_ms:.1f}")
+
+    assert db.frame_count() == 5000
+    assert len(by_time_rows) > 0 and len(truck_rows) > 0
+    assert ingest_s < 60
+    assert by_time_ms < 1000
+    assert by_object_ms < 1000
     db.close()
