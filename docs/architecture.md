@@ -1,10 +1,10 @@
 # Architecture and Design
 
 ![System architecture](architecture_system.png)
-![Frame processing flow](frame_processing.png)
-![Alert rules](alert_rules.png)
-![SQLite data model](sqlite_data_model.png)
-![Agent and context flow](agent_context_flow.png)
+![Frame processing flow](flow_frame.png)
+![Alert rules](flow.alerts.png)
+![SQLite data model](data_model.png)
+![Agent and context flow](flow_agent.png)
 
 The images above are the design artifacts. The Mermaid versions below are the editable sources and render directly on GitHub.
 
